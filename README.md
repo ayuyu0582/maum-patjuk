@@ -12,7 +12,7 @@
 - `src/data.js`: 손님 대사, 마음 고명, 별 규칙, 결말, 마을 주민 말 (글만 고칠 때 여기만 보면 돼요)
 - `src/scene.js`, `src/chibi.js`, `src/village.js`: 3D 부엌, 인물, 마을
 - `src/main.js`: 놀이 흐름과 화면, `src/records.js`: 이름·기록·순위 보내기
-- `supabase/functions/patjuk-ai/`: AI 한마디 (수파베이스 함수). 수파베이스 비밀 값 `UPSTAGE_API_KEY`(업스테이지 Solar) 또는 `ANTHROPIC_API_KEY`(Claude)가 있어야 켜져요. 둘 다 있으면 업스테이지를 써요. 모델은 `UPSTAGE_MODEL`로 바꿀 수 있어요(기본 `solar-pro`). 손님 글을 고치면 `npm run sync:fn` 뒤에 함수를 다시 올려요
+- `supabase/functions/patjuk-ai/`: AI 한마디 (수파베이스 함수). 수파베이스 비밀 값 `UPSTAGE_API_KEY`(업스테이지 Solar) 또는 `ANTHROPIC_API_KEY`(Claude)가 있어야 켜져요. 둘 다 있으면 업스테이지를 써요. 모델은 `UPSTAGE_MODEL`로 바꿀 수 있어요(기본 `solar-pro-4`). 손님 글을 고치면 `npm run sync:fn` 뒤에 함수를 다시 올려요
 - `supabase/patjuk.sql`: 순위용 표와 함수. 수파베이스 `invention-lab-2` 프로젝트에 적용돼 있고, 교사 비밀번호도 그 실험실과 같아요
 - `public/sw.js`: 오프라인용
 

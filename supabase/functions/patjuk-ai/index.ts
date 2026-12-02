@@ -93,7 +93,7 @@ Deno.serve(async (req: Request) => {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${upstage}` },
         signal: AbortSignal.timeout(12000),
         body: JSON.stringify({
-          model: Deno.env.get('UPSTAGE_MODEL') || 'solar-pro',
+          model: Deno.env.get('UPSTAGE_MODEL') || 'solar-pro-4',
           messages: [{ role: 'system', content: system }, { role: 'user', content: facts }],
           max_tokens: 400,
           temperature: check ? 0 : 0.7,
