@@ -57,18 +57,31 @@ export function addRecord(p, stars, detail) {
   if (hasServer) { write('patjuk.queue', [...read('patjuk.queue', []), rec].slice(-100)); flush() }
 }
 
-// 교사용: 이 기기 기록을 학생별 가장 높은 별로 묶기
-export function localRank() {
+// 이 기기 기록을 학생별 가장 높은 별로 묶기 (번호 순)
+export function localRows() {
   const by = {}
   for (const r of localRecords()) {
-    const t = (by[r.key] ||= { grade: r.grade, class: r.class, num: r.num, name: r.name, best: 0, plays: 0, last_at: 0 })
-    t.best = Math.max(t.best, r.stars); t.plays++; t.last_at = Math.max(t.last_at, r.at)
+    const t = (by[r.key] ||= { grade: r.grade, class: r.class, num: r.num, name: r.name, best: 0, plays: 0 })
+    t.best = Math.max(t.best, r.stars); t.plays++
   }
-  return Object.values(by).sort((a, b) => b.best - a.best || a.last_at - b.last_at)
+  return Object.values(by).sort((a, b) => a.grade - b.grade || a.class - b.class || a.num - b.num)
 }
-export const teacher = (pin, action) => rpc('patjuk_teacher', { p_pin: pin, p_action: action })
+export const teacher = (pin, action) => rpc('patjuk_teacher', { p_pin: pin, p_action: action, p_args: {} })
+
+// 우리 반이 함께 모은 별: 학생마다 가장 높은 별을 더해요. 서버가 안 되면 이 기기 기록으로 세요.
+export async function classTotal(p) {
+  const mine = localRows().filter((r) => r.grade === p.grade && r.class === p.class)
+  const local = { total: mine.reduce((s, r) => s + r.best, 0), students: mine.length }
+  if (!hasServer || !navigator.onLine) return local
+  try {
+    const res = await rpc('patjuk_class', { p_grade: p.grade, p_class: p.class }, { timeout: 6000 })
+    return res.ok ? { total: Math.max(res.total, local.total), students: Math.max(res.students, local.students) } : local
+  } catch { return local }
+}
 
 export const aiOn = () => localStorage.getItem('patjuk.ai') !== 'off'
 export const setAi = (v) => localStorage.setItem('patjuk.ai', v ? 'on' : 'off')
+export const writeOn = () => localStorage.getItem('patjuk.write') !== 'off'
+export const setWrite = (v) => localStorage.setItem('patjuk.write', v ? 'on' : 'off')
 
 window.addEventListener('online', flush)

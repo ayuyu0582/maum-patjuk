@@ -67,7 +67,7 @@ export function createVillage(renderer, canvas) {
     scene.add(g)
     return g
   }
-  hut(0, -1.0, 1.25) // 할멈네 집
+  hut(0, -1.0, 1.25) // 할머니네 집
   const pot = put(new THREE.SphereGeometry(0.42, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), std('#2b2a2c', 0.5), 1.9, 0.42, 1.0)
   pot.scale.y = 0.8
   flat(new THREE.CircleGeometry(0.4, 20), std('#6e2428', 0.5), 0.43, 1.9, 1.0)

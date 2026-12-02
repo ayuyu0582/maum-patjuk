@@ -234,6 +234,19 @@ const BUILD = {
     add(g, new THREE.CylinderGeometry(0.3, 0.3, 0.06, 24), mat('#e3c28b'), 0, 0.82, 0.05, { rot: [Math.PI / 2, 0, 0] })
     return { face: [0, 0.82, 0.09, 0.5], h: 1.45 }
   },
+  halmoni(g) {
+    const skin = mat('#f3d2b3', 0.8)
+    add(g, new THREE.CylinderGeometry(0.17, 0.5, 0.78, 24), mat('#7fa8c9'), 0, 0.39, 0)
+    add(g, new THREE.SphereGeometry(0.31, 22, 16), mat('#fbf6ea'), 0, 0.88, 0, { scale: [1, 0.82, 0.86] })
+    add(g, new THREE.BoxGeometry(0.07, 0.3, 0.04), mat('#c9443c'), 0.07, 0.8, 0.27, { rot: [0, 0, -0.15], outline: false })
+    add(g, new THREE.SphereGeometry(0.36, 26, 20), skin, 0, 1.4, 0)
+    add(g, new THREE.SphereGeometry(0.385, 26, 14, 0, Math.PI * 2, 0, Math.PI * 0.46), mat('#d5d5da', 0.7), 0, 1.4, -0.03, { rot: [-0.62, 0, 0], outline: false })
+    add(g, new THREE.SphereGeometry(0.13, 14, 10), mat('#d5d5da', 0.7), 0, 1.5, -0.38)
+    add(g, new THREE.CylinderGeometry(0.018, 0.018, 0.38, 8), mat('#d9a441', 0.4), 0, 1.5, -0.4, { rot: [0, 0, Math.PI / 2], outline: false })
+    for (const x of [-0.33, 0.33]) add(g, new THREE.SphereGeometry(0.11, 12, 10), mat('#fbf6ea'), x, 0.84, 0.1)
+    for (const x of [-0.36, 0.36]) add(g, new THREE.SphereGeometry(0.07, 10, 8), skin, x, 0.72, 0.18)
+    return { face: [0, 1.37, 0.365, 0.5], h: 1.78 }
+  },
   tiger(g) {
     const orange = mat('#f29a2e', 0.7)
     const dark = mat('#3b2a1c')

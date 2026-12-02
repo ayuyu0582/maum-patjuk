@@ -11,7 +11,8 @@
     "sync:fn": "node scripts/sync-fn.mjs"
   },
   "dependencies": {
-    "@fontsource/jua": "^5.3.0",
+    "@fontsource/gowun-batang": "^5.3.0",
+    "@fontsource/ibm-plex-sans-kr": "^5.3.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

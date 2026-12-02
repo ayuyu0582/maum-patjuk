@@ -6,10 +6,13 @@ import { TOPPINGS } from './data.js'
 const F = 0.5 // 부엌 바닥 높이
 const SPOT = new THREE.Vector3(-0.1, F, 0.05) // 손님 자리
 const DOOR = new THREE.Vector3(0, F, -3.4)
+const HAL_SIDE = new THREE.Vector3(-1.55, F, -0.45)
+const HAL_NIGHT = new THREE.Vector3(-0.75, F, 0.0)
 const POT = new THREE.Vector3(1.15, 0.86, 1.72)
 const BOWL = new THREE.Vector3(-0.2, 0.84, 1.3)
 
-const HOMES = [[-1.25, 0.25], [1.3, 0.2], [-2.05, -0.35], [2.1, -0.4], [-1.25, -1.15], [1.3, -1.2], [-2.3, -1.45]]
+const FRONT = [[-1.55, 0.45], [0.0, 0.5], [-2.2, 0.0], [-1.35, -0.75], [-0.35, -0.7], [-2.05, -0.95], [-0.85, -1.35]]
+const BACK = [[-2.7, -1.35], [-2.25, -1.7], [-1.7, -1.8], [-2.85, -0.7], [-1.15, -1.85], [-0.6, -1.85], [-0.1, -1.85]]
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
 const mix = (a, b, t) => a + (b - a) * t
 const col = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t)
@@ -289,7 +292,7 @@ export function createWorld(canvas) {
 
   // ── 인물
   const chars = {}
-  for (const id of ['bam', 'jara', 'ttong', 'songgot', 'jeolgu', 'mat', 'jige', 'tiger']) {
+  for (const id of ['bam', 'jara', 'ttong', 'songgot', 'jeolgu', 'mat', 'jige', 'tiger', 'halmoni']) {
     const c = makeCharacter(id)
     c.group.visible = false
     scene.add(c.group)
@@ -410,56 +413,71 @@ export function createWorld(canvas) {
       })
     },
     clearBowl() { bowl.visible = false },
-    // ── 마지막 장면
-    async tigerEnter() {
+    // ── 할머니
+    halmoni(show, mood) {
+      const hm = chars.halmoni
+      hm.group.visible = show
+      hm.group.scale.setScalar(1)
+      hm.group.rotation.set(0, 0.25, 0)
+      if (!hm.placed) { hm.group.position.copy(HAL_SIDE); hm.placed = true }
+      if (mood) hm.setMood(mood)
+    },
+    async halmoniTo(where) {
+      const hm = chars.halmoni
+      const to = where === 'center' ? SPOT.clone() : where === 'night' ? HAL_NIGHT.clone() : HAL_SIDE.clone()
+      hm.group.rotation.y = where === 'side' ? 0.25 : 0
+      await hopTo(hm, to, 0.9, 3, 0.1)
+    },
+    // ── 호랑이
+    async tigerEnter(x = 0.9) {
       const t = chars.tiger
       t.group.visible = true
       t.group.scale.setScalar(1)
-      t.group.rotation.set(0, 0, 0)
+      t.group.rotation.set(0, -0.3, 0)
       t.group.position.copy(DOOR)
       t.setMood('tiger')
-      await hopTo(t, new THREE.Vector3(0, F, -0.2), 1.8, 4, 0.12)
+      await hopTo(t, new THREE.Vector3(x, F, -0.3), 1.6, 4, 0.12)
     },
-    async helperAct(id, index, strong) {
-      const ch = chars[id], t = chars.tiger
-      const side = index % 2 ? 1 : -1
-      const [hx, hz] = HOMES[index]
-      const home = new THREE.Vector3(hx, F, hz)
-      ch.group.visible = true
-      ch.group.rotation.set(0, 0, 0)
-      ch.group.position.copy(home)
-      ch.setMood(strong ? 'angry' : 'scared')
-      await tween(0.25, (k) => ch.group.scale.setScalar(k))
-      const hit = t.group.position.clone().add(new THREE.Vector3(side * 0.55, strong ? 0.5 : 0.1, 0.35))
-      await tween(0.35, (k) => ch.group.position.lerpVectors(home, hit, ease(k)))
-      t.setMood(strong ? 'dizzy' : 'surprised')
-      const base = t.group.position.clone()
-      const amp = strong ? 0.22 : 0.08
-      tween(0.6, (k) => {
-        t.group.position.x = base.x + Math.sin(k * Math.PI * 6) * amp * (1 - k)
-        t.group.rotation.z = Math.sin(k * Math.PI * 4) * amp * 1.5 * (1 - k)
-      }, () => { t.group.position.copy(base); t.group.rotation.z = 0 })
-      await tween(0.45, (k) => {
-        ch.group.position.lerpVectors(hit, home, ease(k))
-        ch.group.position.y += Math.sin(k * Math.PI) * 0.3
-      })
-      ch.setMood(strong ? 'happy' : 'neutral')
-    },
-    async tigerLeave(strength) {
+    async tigerExit() {
       const t = chars.tiger
-      t.setMood('dizzy')
-      const from = t.group.position.clone()
-      const spin = strength > 1 ? 6 : strength > 0 ? 3 : 1
-      await tween(1.4, (k) => {
-        t.group.position.lerpVectors(from, new THREE.Vector3(0, F, -4.2), ease(k))
-        t.group.rotation.y = k * Math.PI * spin
-        t.group.scale.setScalar(1 - k * 0.5)
-      })
+      await hopTo(t, DOOR.clone(), 1.2, 3, 0.12)
       t.group.visible = false
-      for (const id of Object.keys(chars)) if (id !== 'tiger' && chars[id].group.visible) chars[id].setMood('happy')
     },
+    async shake(id, amp = 0.12) {
+      const ch = chars[id]
+      const base = ch.group.position.clone()
+      await tween(0.5, (k) => { ch.group.position.x = base.x + Math.sin(k * Math.PI * 8) * amp * (1 - k) })
+      ch.group.position.copy(base)
+    },
+    // 곁에 서기: 마음이 따뜻해진 친구는 앞줄에, 아닌 친구는 뒤에서 망설여요
+    async gather(strong, weak) {
+      const place = (id, [x, z], near) => {
+        const ch = chars[id]
+        ch.group.visible = true
+        ch.group.rotation.set(0, 0.3, 0)
+        ch.group.position.set(x - 1.2, F, z - 0.6)
+        ch.setMood(near ? 'neutral' : 'scared')
+        ch.group.scale.setScalar(near ? 1 : 0.8)
+        return hopTo(ch, new THREE.Vector3(x, F, z), 0.8, 2, 0.18)
+      }
+      await Promise.all([
+        ...strong.map((id, i) => place(id, FRONT[i], true)),
+        ...weak.map((id, i) => place(id, BACK[i], false)),
+      ])
+    },
+    async together(ids) {
+      const t = chars.tiger
+      t.setMood('surprised')
+      const base = t.group.position.clone()
+      await Promise.all([
+        ...ids.map((id) => world.cheer(id)),
+        tween(0.6, (k) => { t.group.position.x = base.x + ease(k) * 0.35 }),
+      ])
+    },
+    allMood(ids, m) { for (const id of ids) chars[id].setMood(m) },
     hideAll() {
       for (const c of Object.values(chars)) c.group.visible = false
+      chars.halmoni.placed = false
       bowl.visible = false
       stool.visible = false
     },
