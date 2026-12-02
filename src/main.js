@@ -383,14 +383,15 @@ async function serve() {
     ))
 }
 
+const AI_URL = import.meta.env.VITE_SUPABASE_URL ? `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/patjuk-ai` : ''
 // AI 한마디: 고른 것의 번호만 보내요. 이름은 보내지 않아요. 안 되면 조용히 넘어가요.
 async function aiLine(v, bubbleEl) {
-  if (!rec.aiOn() || state.aiDown || !navigator.onLine) return
+  if (!rec.aiOn() || state.aiDown || !navigator.onLine || !AI_URL) return
   const round = state.round
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 12000)
   try {
-    const res = await fetch('/api/patjuk-ai', {
+    const res = await fetch(AI_URL, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
       body: JSON.stringify({ visitor: v.id, feeling: state.pick.feeling, toppings: state.pick.toppings, word: state.pick.word }),
     })
@@ -466,8 +467,8 @@ rec.flush()
 
 // 인터넷 없이도 열리게 파일을 기기에 담아 둬요 (배포된 화면에서만)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin) && !u.includes('/api/'))
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).then(() => navigator.serviceWorker.ready).then((reg) => {
+    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin))
     reg.active?.postMessage({ type: 'cache', urls })
     window.__patjuk.offlineReady = true
   }).catch(() => {})

@@ -11,13 +11,15 @@
 - `src/data.js`: 손님 대사, 마음 고명, 별 규칙, 결말, 마을 주민 말 (글만 고칠 때 여기만 보면 돼요)
 - `src/scene.js`, `src/chibi.js`, `src/village.js`: 3D 부엌, 인물, 마을
 - `src/main.js`: 놀이 흐름과 화면, `src/records.js`: 이름·기록·순위 보내기
-- `api/patjuk-ai.js`: AI 한마디 (버셀 함수). 환경 변수 `ANTHROPIC_API_KEY`가 있어야 켜져요
+- `supabase/functions/patjuk-ai/`: AI 한마디 (수파베이스 함수). 수파베이스 비밀 값 `ANTHROPIC_API_KEY`가 있어야 켜져요. 손님 글을 고치면 `npm run sync:fn` 뒤에 함수를 다시 올려요
 - `supabase/patjuk.sql`: 순위용 표와 함수. 수파베이스 `invention-lab-2` 프로젝트에 적용돼 있고, 교사 비밀번호도 그 실험실과 같아요
 - `public/sw.js`: 오프라인용
 
-## 실행과 점검
+## 배포
 
-`.env.example`을 `.env.local`로 복사하고 수파베이스 주소와 공개 키를 넣어요.
+`main`에 올리면 GitHub Actions가 빌드해서 GitHub Pages로 내보내요 (`.github/workflows/deploy.yml`).
+
+## 실행과 점검
 
 ```
 npm install

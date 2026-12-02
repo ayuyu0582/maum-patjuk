@@ -1,9 +1,9 @@
 // 「보글보글 마음 팥죽」을 인터넷 없이도 열 수 있게 파일을 기기에 담아 둬요.
 const CACHE = 'patjuk-v1'
-const SHELL = '/'
+const SHELL = new URL('./', self.location).pathname
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([SHELL, '/favicon.svg'])).then(() => self.skipWaiting()))
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([SHELL, SHELL + 'favicon.svg'])).then(() => self.skipWaiting()))
 })
 self.addEventListener('activate', (e) => {
   e.waitUntil(
@@ -20,7 +20,7 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request
   const url = new URL(req.url)
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return
+  if (req.method !== 'GET' || url.origin !== location.origin) return
   if (req.mode === 'navigate') {
     // 화면은 새것 먼저, 안 되면 담아 둔 것
     e.respondWith(

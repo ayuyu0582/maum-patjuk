@@ -6,13 +6,20 @@ const ctx = await b.newContext({ viewport: { width: +w, height: +h }, deviceScal
 const page = await ctx.newPage()
 // AI 한마디는 흉내 낸 답으로 점검해요 (진짜 열쇠 없이)
 let aiBody = null
-await page.route('**/api/patjuk-ai', (r) => { aiBody = r.request().postDataJSON(); r.fulfill({ json: { ok: true, text: '시험용 한마디야. 옆에 있어 줘서 고마워.' } }) })
+await page.route('**/functions/v1/patjuk-ai', (r) => { aiBody = r.request().postDataJSON(); r.fulfill({ json: { ok: true, text: '시험용 한마디야. 옆에 있어 줘서 고마워.' } }) })
 const errs = []
 page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message))
 page.on('console', (m) => m.type() === 'error' && errs.push('CONSOLE ' + m.text()))
 const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }) }
 const click = (sel) => page.locator(sel).first().click({ timeout: 60000 })
 
+// 진짜 서버에는 아무것도 보내지 않고 흉내 낸 답으로 점검해요
+let saveBody = null
+await page.route('**/rest/v1/rpc/**', (r) => {
+  if (r.request().url().endsWith('patjuk_save')) { saveBody = r.request().postDataJSON(); return r.fulfill({ json: { ok: true, best: saveBody.p_stars } }) }
+  if (r.request().url().endsWith('patjuk_teacher')) return r.fulfill({ json: { ok: true, rows: [{ grade: 3, class: 2, num: 7, name: '김시험', best: saveBody?.p_stars ?? 0, plays: 1 }] } })
+  return r.abort()
+})
 await page.goto('http://localhost:4173/')
 await page.waitForSelector('.title h1')
 await page.waitForTimeout(1500)
@@ -86,7 +93,9 @@ await click('text=나가기')
 await page.waitForSelector('.title h1')
 if (!(await page.locator('.best').textContent()).includes('3학년 2반 7번 김○○')) errs.push('첫 화면에 내 이름이 없어요')
 await click('text=선생님')
+if (await page.locator('input[type=password]').count()) { await page.fill('input[type=password]', '0000'); await click('text=들어가기') }
 await page.waitForSelector('.rank')
+if (saveBody && (saveBody.p_name !== '김시험' || saveBody.p_stars !== (plan === 'best' ? 35 : 7))) errs.push('서버로 보내는 기록이 기대와 달라요: ' + JSON.stringify(saveBody))
 if (!(await page.locator('.rank tbody tr').first().textContent()).includes('김시험')) errs.push('선생님 화면에 기록이 없어요')
 await shot('13-teacher')
 await click('.sheet >> text=닫기')
