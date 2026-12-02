@@ -1,10 +1,8 @@
-import '@fontsource/gowun-batang/korean-400.css'
-import '@fontsource/gowun-batang/korean-700.css'
-import '@fontsource/gowun-batang/latin-700.css'
-import '@fontsource/ibm-plex-sans-kr/korean-400.css'
-import '@fontsource/ibm-plex-sans-kr/korean-600.css'
-import '@fontsource/ibm-plex-sans-kr/latin-400.css'
-import '@fontsource/ibm-plex-sans-kr/latin-600.css'
+import '@fontsource/gothic-a1/korean-500.css'
+import '@fontsource/gothic-a1/korean-700.css'
+import '@fontsource/gothic-a1/korean-900.css'
+import '@fontsource/gothic-a1/latin-500.css'
+import '@fontsource/gothic-a1/latin-800.css'
 import './style.css'
 import { createWorld } from './scene.js'
 import { createVillage } from './village.js'
@@ -36,6 +34,30 @@ function h(tag, attrs = {}, ...kids) {
 }
 const btn = (label, onclick, cls = 'btn', attrs = {}) => h('button', { class: cls, type: 'button', onclick: () => { sfx.tap(); onclick() }, ...attrs }, label)
 const stars = (n, max = 5) => h('span', { class: 'stars', 'aria-label': `별 ${n}개` }, '★'.repeat(n), h('i', {}, '★'.repeat(max - n)))
+// 선으로 그린 작은 그림
+const ICONS = {
+  village: 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6',
+  how: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01',
+  ai: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z',
+  book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7M8 11h7',
+  teacher: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  soundOn: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
+  soundOff: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
+}
+function icon(name) {
+  const el = h('span', { class: 'ico', 'aria-hidden': 'true' })
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[name]}"/></svg>`
+  return el
+}
+const tile = (label, name, onclick, attrs = {}) => h('button', { class: 'tile', type: 'button', onclick: () => { sfx.tap(); onclick() }, ...attrs }, icon(name), h('span', {}, label))
+function soundTile() {
+  const el = tile(soundOn() ? '소리 켬' : '소리 끔', soundOn() ? 'soundOn' : 'soundOff', () => {
+    setSound(!soundOn())
+    el.replaceChildren(icon(soundOn() ? 'soundOn' : 'soundOff'), h('span', {}, soundOn() ? '소리 켬' : '소리 끔'))
+    el.setAttribute('aria-pressed', String(soundOn()))
+  }, { 'aria-pressed': String(soundOn()) })
+  return el
+}
 // 받침에 따라 조사 고르기
 const josa = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b)
 const nun = (w) => josa(w, '은', '는')
@@ -74,9 +96,15 @@ function soundBtn() {
     onclick: (e) => { setSound(!soundOn()); e.currentTarget.textContent = soundOn() ? '소리 켬' : '소리 끔'; sfx.tap() },
   }, soundOn() ? '소리 켬' : '소리 끔')
 }
+// 대사(글자만)와 놀이 칸은 화면 아래에 한 묶음으로 놓아서 인물 얼굴을 가리지 않아요
+function dock(nodes) {
+  const inDock = (n) => n.classList && (n.classList.contains('bubble') || n.classList.contains('panel'))
+  const docked = nodes.filter(inDock)
+  return [...nodes.filter((n) => !inDock(n)), docked.length ? h('div', { class: 'dock' }, docked) : null].filter(Boolean)
+}
 function show(...nodes) {
   if (canSpeak) speechSynthesis.cancel()
-  ui.replaceChildren(...[hud(), ...nodes].filter(Boolean))
+  ui.replaceChildren(...dock([hud(), ...nodes].filter(Boolean)))
 }
 const panel = (title, ...kids) => h('section', { class: 'panel' }, title && h('h2', {}, title), ...kids)
 const bubble = (name, text, ...more) => h('div', { class: 'bubble' }, h('div', { class: 'bubble-head' }, h('b', {}, name), listenBtn(text)), h('p', {}, text), ...more)
@@ -88,8 +116,11 @@ function sheet(titleText, body, wide) {
 }
 /** 한 장면을 보여 주고 「다음」을 누를 때까지 기다려요. */
 function say(name, text, label = '다음') {
-  return new Promise((done) => show(name ? bubble(name, text) : null,
-    panel(null, !name && h('p', { class: 'story' }, text), !name && listenBtn(text), btn(label, done, 'btn', { id: 'next' }))))
+  return new Promise((done) => {
+    const box = panel(null, !name && h('p', { class: 'story' }, text), !name && listenBtn(text), btn(label, done, 'btn', { id: 'next' }))
+    if (name) box.classList.add('clear') // 대사만 있을 때는 흰 칸 없이 단추만
+    show(name ? bubble(name, text) : null, box)
+  })
 }
 /** 고르는 장면. 알맞은 것을 고를 때까지 다시 생각해 봐요. 반환: 한 번에 골랐는지 */
 function choose(name, lead, ask, options) {
@@ -127,20 +158,20 @@ async function title() {
     h('div', { class: 'title-veil' }),
     h('main', { class: 'title' },
       h('p', { class: 'kicker' }, '옛이야기 「팥죽 할머니와 호랑이」'),
-      h('h1', {}, '보글보글 마음 팥죽'),
+      h('h1', { 'data-text': '보글보글 마음 팥죽' }, '보글보글 마음 팥죽'),
       h('p', { class: 'lead' }, '손님 마음을 살펴 팥죽 한 그릇을 대접하고, 할머니 곁에 서요'),
       btn('팥죽 쑤러 가기', () => (state.player || state.guest ? prologue() : nameForm()), 'btn big'),
       h('p', { class: 'best' },
         p ? `${rec.playerLabel({ ...p, name: rec.maskName(p.name) })} · 내 가장 높은 별 ★ ${rec.myBest(p)}` : state.best > 0 ? `이 기기에서 가장 높은 별 ★ ${state.best}` : '',
         ' ', btn(p ? '이름 바꾸기' : '이름 적기', nameForm, 'link')),
       goal,
-      h('div', { class: 'title-links' },
-        btn('마을 구경', openVillage, 'link'),
-        btn('어떻게 놀아요?', () => sheet('어떻게 놀아요?', howTo()), 'link'),
-        btn('AI는 이렇게 써요', () => sheet('AI는 이렇게 써요', h('ul', { class: 'plain' }, AI_NOTES.map((c) => h('li', {}, c)))), 'link'),
-        btn('사용한 자료', () => sheet('사용한 자료', h('ul', { class: 'plain' }, CREDITS.map((c) => h('li', {}, c)))), 'link'),
-        btn('선생님', teacherGate, 'link'),
-        soundBtn(),
+      h('nav', { class: 'tiles', 'aria-label': '더 보기' },
+        tile('마을 구경', 'village', openVillage),
+        tile('놀이 방법', 'how', () => sheet('어떻게 놀아요?', howTo())),
+        tile('AI 안내', 'ai', () => sheet('AI는 이렇게 써요', h('ul', { class: 'plain' }, AI_NOTES.map((c) => h('li', {}, c))))),
+        tile('사용한 자료', 'book', () => sheet('사용한 자료', h('ul', { class: 'plain' }, CREDITS.map((c) => h('li', {}, c))))),
+        tile('선생님', 'teacher', teacherGate),
+        soundTile(),
       ),
     ),
   )
@@ -296,10 +327,11 @@ function openVillage() {
       btn('◀ 이전', () => go((at + VILLAGE.length - (at < 0 ? 0 : 1)) % VILLAGE.length), 'btn ghost'),
       at >= 0 && btn('마을 전체 보기', () => go(-1), 'btn ghost'),
       btn('다음 ▶', () => go((at + 1) % VILLAGE.length), 'btn'))
-    if (i < 0) return ui.replaceChildren(top, panel('팥죽 마을 구경', h('p', { class: 'hint' }, '화면을 옆으로 끌면 마을이 돌아가요. 만나고 싶은 친구를 눌러요.'), nav))
+    const clear = (...kids) => { const el = panel(...kids); el.classList.add('clear'); return el }
+    if (i < 0) return ui.replaceChildren(...dock([top, clear('팥죽 마을 구경', h('p', { class: 'hint' }, '화면을 옆으로 끌면 마을이 돌아가요. 만나고 싶은 친구를 눌러요.'), nav)]))
     const v = VILLAGE[i], who = VISITORS.find((x) => x.id === v.id), met = (stamps[v.id] || 0) >= 3
-    ui.replaceChildren(top, bubble(`${who.name} · ${v.place}`, met ? v.met : v.unmet),
-      panel(null, h('p', { class: 'hint' }, met ? [stars(stamps[v.id]), ' 마음 도장을 받았어요'] : '팥죽 가게에서 별 3개를 넘게 받으면 마음 도장을 찍어 줘요.'), nav))
+    ui.replaceChildren(...dock([top, bubble(`${who.name} · ${v.place}`, met ? v.met : v.unmet),
+      clear(null, h('p', { class: 'hint' }, met ? [stars(stamps[v.id]), ' 마음 도장을 받았어요'] : '팥죽 가게에서 별 3개를 넘게 받으면 마음 도장을 찍어 줘요.'), nav)]))
   }
   village.onPick((i) => { sfx.hop(); go(i) })
   go(-1)
