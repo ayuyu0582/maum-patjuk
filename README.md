@@ -1,0 +1,29 @@
+# 보글보글 마음 팥죽
+
+전래동화 「팥죽 할멈과 호랑이」로 만든 3D 마음 놀이예요. 찾아온 손님 일곱의 마음을 살펴 팥죽을 대접하면, 밤에 호랑이가 왔을 때 손님들이 할멈을 도와줘요.
+
+- 학생: 이름 적기(또는 이름 없이), 팥죽 대접 7그릇, 결말 3가지, 마을 구경
+- 선생님: 첫 화면 아래 「선생님」 → 교사 비밀번호 → 별 순위, AI 한마디 켜고 끄기
+- 한 번 열어 본 기기는 인터넷 없이도 열려요
+
+## 파일
+
+- `src/data.js`: 손님 대사, 마음 고명, 별 규칙, 결말, 마을 주민 말 (글만 고칠 때 여기만 보면 돼요)
+- `src/scene.js`, `src/chibi.js`, `src/village.js`: 3D 부엌, 인물, 마을
+- `src/main.js`: 놀이 흐름과 화면, `src/records.js`: 이름·기록·순위 보내기
+- `api/patjuk-ai.js`: AI 한마디 (버셀 함수). 환경 변수 `ANTHROPIC_API_KEY`가 있어야 켜져요
+- `supabase/patjuk.sql`: 순위용 표와 함수. 수파베이스 `invention-lab-2` 프로젝트에 적용돼 있고, 교사 비밀번호도 그 실험실과 같아요
+- `public/sw.js`: 오프라인용
+
+## 실행과 점검
+
+`.env.example`을 `.env.local`로 복사하고 수파베이스 주소와 공개 키를 넣어요.
+
+```
+npm install
+npm run dev
+npm run build && npm run preview &
+npm run test:e2e        # 처음부터 결말까지 자동으로 넘겨 봐요
+```
+
+만든 사람 Uyu
