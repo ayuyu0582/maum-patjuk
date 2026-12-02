@@ -1,4 +1,5 @@
-// 「보글보글 마음 팥죽」 AI. 열쇠(ANTHROPIC_API_KEY)는 수파베이스 비밀 값에만 두어요.
+// 「보글보글 마음 팥죽」 AI. 열쇠는 수파베이스 비밀 값에만 두어요.
+// UPSTAGE_API_KEY 가 있으면 업스테이지 Solar 를, 없고 ANTHROPIC_API_KEY 가 있으면 Claude 를 써요.
 // line: 손님 맞춤 한마디 (고른 것의 번호만 받아요) / check: 고운 말 살피기 (직접 쓴 한마디만 받고 저장하지 않아요)
 import Anthropic from 'npm:@anthropic-ai/sdk@1.16.0'
 import { FAMILIES, FEELINGS, TOPPINGS, VISITORS } from './data.ts'
@@ -78,22 +79,46 @@ Deno.serve(async (req: Request) => {
   const check = body?.mode === 'check'
   const facts = check ? checkFacts(body) : lineFacts(body)
   if (!facts) return json(400, { ok: false, error: 'BAD_INPUT' })
+  const upstage = Deno.env.get('UPSTAGE_API_KEY')
   const key = Deno.env.get('ANTHROPIC_API_KEY')
-  if (!key) return json(503, { ok: false, error: 'NO_KEY' })
-  const client = new Anthropic({ apiKey: key, timeout: 12000, maxRetries: 0 })
+  if (!upstage && !key) return json(503, { ok: false, error: 'NO_KEY' })
+  const system = check ? CHECK_SYSTEM : LINE_SYSTEM
   try {
-    const msg = await client.beta.messages.create({
-      model: 'claude-opus-5-5',
-      max_tokens: 2000,
-      output_config: { effort: 'low' },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: check ? CHECK_SYSTEM : LINE_SYSTEM,
-      messages: [{ role: 'user', content: facts }],
-      // deno-lint-ignore no-explicit-any
-    } as any)
-    if (msg.stop_reason === 'refusal') return json(200, { ok: false, error: 'REFUSED' })
-    const text = msg.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(' ').replace(/\s+/g, ' ').trim()
+    let text = ''
+    if (upstage) {
+      // 업스테이지는 OpenAI 와 같은 꼴의 chat/completions 를 써요. 주소와 모델은 비밀 값으로 바꿀 수 있어요.
+      const base = Deno.env.get('UPSTAGE_BASE_URL') || 'https://api.upstage.ai/v1'
+      const res = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${upstage}` },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          model: Deno.env.get('UPSTAGE_MODEL') || 'solar-pro',
+          messages: [{ role: 'system', content: system }, { role: 'user', content: facts }],
+          max_tokens: 400,
+          temperature: check ? 0 : 0.7,
+        }),
+      })
+      if (res.status === 401 || res.status === 403) return json(503, { ok: false, error: 'NO_KEY' })
+      if (res.status === 429) return json(429, { ok: false, error: 'BUSY' })
+      if (!res.ok) { console.error('upstage', res.status, (await res.text()).slice(0, 300)); return json(502, { ok: false, error: 'AI_' + res.status }) }
+      const data = await res.json()
+      text = String(data?.choices?.[0]?.message?.content ?? '').replace(/\s+/g, ' ').trim()
+    } else {
+      const client = new Anthropic({ apiKey: key, timeout: 12000, maxRetries: 0 })
+      const msg = await client.beta.messages.create({
+        model: 'claude-opus-5-5',
+        max_tokens: 2000,
+        output_config: { effort: 'low' },
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system,
+        messages: [{ role: 'user', content: facts }],
+        // deno-lint-ignore no-explicit-any
+      } as any)
+      if (msg.stop_reason === 'refusal') return json(200, { ok: false, error: 'REFUSED' })
+      text = msg.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(' ').replace(/\s+/g, ' ').trim()
+    }
     if (check) {
       const m = text.match(/\{.*\}/)
       let out: { kind?: unknown; tip?: unknown } = {}
@@ -106,6 +131,7 @@ Deno.serve(async (req: Request) => {
     if (!line || line.length > 140) return json(200, { ok: false, error: 'BAD_OUTPUT' })
     return json(200, { ok: true, text: line })
   } catch (error) {
+    if (error instanceof DOMException) return json(504, { ok: false, error: 'SLOW' })
     if (error instanceof Anthropic.AuthenticationError) return json(503, { ok: false, error: 'NO_KEY' })
     if (error instanceof Anthropic.RateLimitError) return json(429, { ok: false, error: 'BUSY' })
     if (error instanceof Anthropic.APIError) return json(502, { ok: false, error: 'AI_' + (error.status || 'ERR') })

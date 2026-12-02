@@ -297,7 +297,7 @@ export const CREDITS = [
   '글꼴: 고운바탕(류양희), IBM Plex Sans KR(IBM). 모두 SIL OFL 1.1.',
   '소리: 코드로 직접 만든 효과음이에요.',
   '기록: 이름을 적으면 학년·반·번호·이름과 별 수를 이 기기와 학교 서버에 저장해요. 학생별 기록은 선생님만 볼 수 있어요.',
-  'AI: Claude(Anthropic)를 써요. 자세한 내용은 「AI는 이렇게 써요」에 있어요.',
+  'AI: 업스테이지 Solar(또는 Claude)를 써요. 자세한 내용은 「AI는 이렇게 써요」에 있어요.',
 ]
 
 const familiesOf = (who) => [...new Set(who.feel.map((f) => FEELINGS[f].family))]
