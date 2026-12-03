@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { part, mat, outline, washTexture } from './look.js'
 import { makeScale } from './scale.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const box = (w, h, d, c, o) => part(new THREE.BoxGeometry(w, h, d), c, o)
 const cyl = (rt, rb, h, c, seg = 14, o) => part(new THREE.CylinderGeometry(rt, rb, h, seg), c, o)
@@ -161,12 +162,36 @@ function wallAndGate(gateAng) {
 
 function rice(r, h) { const m = sph(r, 0xfffdf2, { line: 0.012 }); m.scale.y = h; return m }
 export function makeSack() {
+  // 쌀자루: 박처럼 둥글지 않게, 모서리만 둥근 네모난 자루
   const g = new THREE.Group()
-  const b = sph(0.3, 0xe9d7ae); b.scale.set(1, 1.12, 0.9); b.position.y = 0.3
-  const neck = cyl(0.07, 0.11, 0.12, 0xe9d7ae, 10, { line: 0.014 }); neck.position.y = 0.66
-  const tie = part(new THREE.TorusGeometry(0.09, 0.022, 6, 14), 0xc0503a, { line: 0 }); tie.rotation.x = Math.PI / 2; tie.position.y = 0.62
-  g.add(b, neck, tie)
+  const b = part(new RoundedBoxGeometry(0.56, 0.6, 0.4, 4, 0.11), 0xead9b2); b.position.y = 0.3
+  const neck = cyl(0.1, 0.13, 0.1, 0xead9b2, 10, { line: 0.014 }); neck.position.y = 0.63
+  const top = cyl(0.15, 0.09, 0.07, 0xead9b2, 10, { line: 0.014 }); top.position.y = 0.71
+  const tie = part(new THREE.TorusGeometry(0.105, 0.022, 6, 14), 0xc0503a, { line: 0 }); tie.rotation.x = Math.PI / 2; tie.position.y = 0.655
+  g.add(b, neck, top, tie)
   return g
+}
+
+// 멍석: 짚을 엮은 무늬
+function matTexture() {
+  const W = 512, H = 352, c = document.createElement('canvas'); c.width = W; c.height = H
+  const x = c.getContext('2d')
+  x.fillStyle = '#e9cf8c'; x.fillRect(0, 0, W, H)
+  const tones = ['#f3dfa4', '#dcbc6e', '#e6c980', '#cfab5c', '#efd896']
+  const rowH = 11
+  for (let r = 0; r * rowH < H; r++) { // 가로로 누운 짚 가닥을 벽돌처럼 엇갈리게
+    for (let k = -1; k < 12; k++) {
+      const px = k * 48 + (r % 2) * 24, y = r * rowH
+      x.fillStyle = tones[Math.floor(rnd() * tones.length)]
+      x.beginPath(); x.roundRect(px + 1, y + 1, 46, rowH - 2, 4); x.fill()
+      x.strokeStyle = 'rgba(120,85,35,0.45)'; x.lineWidth = 1.2; x.stroke()
+    }
+  }
+  x.strokeStyle = 'rgba(110,75,30,0.6)'; x.lineWidth = 3 // 세로로 묶은 새끼줄
+  for (let px = 24; px < W; px += 48) { x.beginPath(); x.moveTo(px, 0); x.lineTo(px, H); x.stroke() }
+  x.strokeStyle = '#b48a45'; x.lineWidth = 12; x.strokeRect(6, 6, W - 12, H - 12) // 테두리
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  return t
 }
 
 function skyTexture() {
@@ -222,7 +247,7 @@ export function buildStage(scene) {
 
   // 둥근 받침과 마당
   const gw = washTexture().clone(); gw.repeat.set(3, 3); gw.needsUpdate = true
-  const top = new THREE.MeshLambertMaterial({ color: 0xf3dfb4, map: gw })
+  const top = new THREE.MeshLambertMaterial({ color: 0xfff5e4, map: gw })
   const base = new THREE.Mesh(new THREE.CylinderGeometry(7.7, 7.95, 0.6, 72), [mat(0xb98f5e), top, mat(0xb98f5e)])
   base.position.y = -0.3; base.receiveShadow = true
   outline(base, 0.04)
@@ -243,7 +268,7 @@ export function buildStage(scene) {
   scene.add(wallAndGate(GATE))
 
   // 가운데 마당: 멍석, 쌀이 쏟아진 큰 박, 쌀자루, 저울
-  scene.add(at(box(3.4, 0.04, 2.3, 0xd9bd72, { line: 0.016, cast: false }), 0, 0.02, 0.75))
+  scene.add(at(box(3.4, 0.05, 2.3, new THREE.MeshLambertMaterial({ map: matTexture() }), { line: 0.016, cast: false }), 0, 0.025, 0.75))
   const gourd = new THREE.Group()
   const shell = () => part(new THREE.SphereGeometry(0.62, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xcfe0a8, { side: THREE.DoubleSide }))
   const a1 = shell(); a1.position.y = 0.62
@@ -263,7 +288,7 @@ export function buildStage(scene) {
   add(scale.group, 0.15, 0.95)
 
   // 빛: 해 하나와 하늘빛. 그림자는 처음에 한 번만 계산해요.
-  scene.add(new THREE.HemisphereLight(0xfff6e2, 0xd8bc98, 1.5))
+  scene.add(new THREE.HemisphereLight(0xfffaf0, 0xe6d6c0, 1.5))
   const sun = new THREE.DirectionalLight(0xfff1d2, 2.3)
   sun.position.set(7, 11, 6)
   sun.castShadow = true

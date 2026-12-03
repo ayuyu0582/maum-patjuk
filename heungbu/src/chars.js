@@ -90,7 +90,7 @@ function build(kind) {
     stem.position.y = R + 0.03
     h.userData.extra = [hair, knot, stem]
   } else {
-    const hoodie = kind === 'haneul' ? 0xf7cf3f : 0x3f86d8
+    const hoodie = kind === 'haneul' ? mat(0xffe640, { emissive: 0x4a3a00 }) : 0x3f86d8 // 하늘: 밝은 노랑
     const body = P(new THREE.CylinderGeometry(0.19, 0.25, 0.38, 16), hoodie)
     body.position.y = y0 + 0.19
     const hood = P(new THREE.SphereGeometry(0.17, 12, 10), hoodie)
@@ -101,7 +101,7 @@ function build(kind) {
     inner.add(body, hood, zip)
     if (kind === 'haneul') {
       for (const s of [-1, 1]) {
-        const pk = P(new THREE.BoxGeometry(0.1, 0.08, 0.02), 0xe0b028, 0.008)
+        const pk = P(new THREE.BoxGeometry(0.1, 0.08, 0.02), 0xffc61a, 0.008)
         pk.position.set(s * 0.1, y0 + 0.1, 0.235); pk.rotation.x = -0.15
         inner.add(pk)
       }
