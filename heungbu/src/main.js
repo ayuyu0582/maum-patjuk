@@ -11,12 +11,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { GradeShader } from './look.js'
-import { buildStage, makeSack } from './stage.js'
+import { buildStage, makeSack, makeDoe } from './stage.js'
 import { makeChars } from './chars.js'
 import { drawDial } from './scale.js'
-import { TITLE, SUBTITLE, WHO, TITLE_LINES, WEIGH, DIALS, fmtG } from './data.js'
+import { SUBTITLE, WHO, TITLE_LINES, WEIGH, SHARE, DIALS, fmtG } from './data.js'
 
 const $ = (s) => document.querySelector(s)
+// 숫자와 단위 사이에서 줄이 바뀌지 않게 (1 kg 500 g 을 한 덩어리로)
+const nb = (t) => t.replace(/(\d) (kg|g|mL|L)(?![a-zA-Z])/g, '$1\u00a0$2').replace(/(kg|L) (\d)/g, '$1\u00a0$2')
 const stageEl = $('#stage'), panel = $('#panel'), sayEl = $('#say'), canvas = $('#gl')
 const params = new URLSearchParams(location.search)
 
@@ -33,8 +35,10 @@ Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: 
 
 const stage = buildStage(scene)
 const chars = makeChars()
-const put = (c, x, z) => { c.group.position.set(x, 0, z); scene.add(c.group); c.face(0.6, 9) }
-put(chars.heungbu, -1.0, 1.7); put(chars.haneul, 1.75, 2.15); put(chars.dodam, 2.5, 1.45)
+for (const k in chars) scene.add(chars[k].group)
+const doe = makeDoe()
+doe.visible = false
+scene.add(doe)
 const sack = makeSack()
 sack.visible = false
 scene.add(sack)
@@ -81,12 +85,13 @@ new ResizeObserver(resize).observe(stageEl)
 const VIEWS = {
   title: { t: [0, 0.9, -0.6], r: 17.5, phi: 1.17, th: 0.45, spin: true },
   weigh: { t: [0.5, 0.8, 1.0], r: 6.8, phi: 1.12, th: 0.1 },
+  share: { t: [stage.gate.view[0], 0.85, stage.gate.view[1]], r: 7.0, phi: 0.98, th: stage.gate.angle + Math.PI, fit: 1.5 },
 }
 let view = null, fly = null
 function flyTo(name, sec = 1.4) {
   view = name
   const v = VIEWS[name], sp = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
-  const fit = Math.max(1, 1.3 / camera.aspect)
+  const fit = Math.max(1, (v.fit || 1.3) / camera.aspect) // 좁은 화면에서는 뒤로 물러나 다 보이게
   let dth = v.th - sp.theta
   dth = Math.atan2(Math.sin(dth), Math.cos(dth))
   fly = { t: 0, sec, from: { r: sp.radius, phi: sp.phi, th: sp.theta, tg: controls.target.clone() }, to: { r: v.r * fit, phi: v.phi, th: sp.theta + dth, tg: new THREE.Vector3(...v.t) } }
@@ -106,23 +111,61 @@ canvas.addEventListener('pointerdown', () => { controls.autoRotate = false })
 
 // ── 대사: 말풍선 없이 굵은 글자에 보색 테두리 ──────────────
 function say(who, text) {
-  sayEl.innerHTML = `<b class="who">${WHO[who]}</b><span class="line">${text}</span>`
+  sayEl.innerHTML = `<b class="who">${WHO[who]}</b><span class="line">${nb(text)}</span>`
   sayEl.classList.remove('pop'); void sayEl.offsetWidth; sayEl.classList.add('pop')
   chars[who].talk(2)
 }
 
 // ── 놀이 상태 ─────────────────────────────────────────────
-const S = { screen: 'boot', i: 0, phase: 'put', tried: [], hint: false, opts: [] }
+const S = { screen: 'boot', i: 0, phase: 'put', tried: [], hint: false, opts: [], count: 0 }
 const needle = { v: 0, vel: 0, target: 0 }
 const move = { t: 1, sec: 0.8, from: new THREE.Vector3(), to: new THREE.Vector3(), s0: 1, s1: 1 }
+const hop = { t: 1, sec: 0.45, from: new THREE.Vector3(), to: new THREE.Vector3() } // 됫박이 오가는 움직임
 let timer = 0, lineNo = 0
-const prob = () => WEIGH.problems[S.i]
+const prob = () => (S.screen === 'share' ? SHARE : WEIGH).problems[S.i]
+const shuffle = (list) => list.map((g) => [Math.random(), g]).sort((x, y) => x[0] - y[0]).map((x) => x[1])
+const dotsHtml = (list) => list.map((_, k) => `<i class="${k < S.i || (k === S.i && S.phase === 'done') ? 'on' : k === S.i ? 'now' : ''}"></i>`).join('')
+const head = (no, name, list) => `<header><span class="chip">${no} ${name}</span><span class="dots" aria-label="${list.length}문제 가운데 ${S.i + 1}번째">${dotsHtml(list)}</span></header>`
+
+// 자리 옮기기: 저울과 인물이 마당 ↔ 사립문으로 가요
+const G = stage.gate, NEIGHBORS = ['granny', 'uncle', 'kid']
+let place = 'yard'
+function setPlace(name, jump = false) {
+  place = name
+  const sg = stage.scale.group
+  const spots = name === 'yard'
+    ? { heungbu: [-1.0, 1.7], haneul: [1.75, 2.15], dodam: [2.5, 1.45] }
+    : { heungbu: G.heungbu, haneul: G.haneul, dodam: G.dodam }
+  const look = name === 'yard' ? [0.6, 9] : G.look
+  if (name === 'yard') { sg.position.set(0.15, 0, 0.95); sg.rotation.y = 0 }
+  else { sg.position.set(G.scale[0], 0, G.scale[1]); sg.rotation.y = G.angle + Math.PI }
+  for (const k in spots) {
+    if (jump) { chars[k].group.position.set(spots[k][0], 0, spots[k][1]); chars[k].face(...look) }
+    else chars[k].walkTo(...spots[k], ...look)
+  }
+}
+// 이웃 줄 세우기: 차례인 이웃은 저울 앞으로, 받은 이웃은 옆으로
+function lineUp(customer, servedCount, jump = false) {
+  NEIGHBORS.forEach((k, n) => {
+    const spot = k === customer ? G.customer : n < servedCount ? G.served[n] : G.queue[n]
+    if (jump) { chars[k].group.position.set(spot[0], 0, spot[1]); chars[k].face(...G.look) }
+    else chars[k].walkTo(...spot, ...G.look)
+  })
+}
+// 쌀자루 크기가 담긴 양을 따라가요
+const sackSize = (g) => 0.55 + (Math.min(g, 5000) / 5000) * 0.65
+function growSack(g, sec = 0.5) {
+  Object.assign(move, { t: 0, sec, s0: sack.scale.x, s1: sackSize(g) })
+  move.from.copy(panPos()); move.to.copy(panPos())
+}
+const panPos = () => new THREE.Vector3(stage.scalePos.x, stage.scale.panTop * stage.scale.group.scale.x, stage.scalePos.z)
 
 function showTitle() {
   S.screen = 'title'
   sack.visible = false
   needle.target = 0
   stage.scale.setDial('two')
+  setPlace('yard', true); lineUp(null, 0, true)
   flyTo('title', 1.6)
   lineNo = 0; timer = 0.6
   panel.innerHTML = `
@@ -135,10 +178,12 @@ function showTitle() {
   $('#start').onclick = () => startWeigh(0)
 }
 
+// ── 1번: 쌀 무게 재기 ─────────────────────────────────────
 function startWeigh(i) {
   S.screen = 'weigh'; S.i = i; S.phase = 'put'; S.tried = []; S.hint = false
   const p = prob()
-  S.opts = [p.grams, ...p.wrong].map((g) => [Math.random(), g]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
+  S.opts = shuffle([p.grams, ...p.wrong])
+  if (place !== 'yard') setPlace('yard', true)
   stage.scale.setDial(p.dial)
   needle.target = 0
   const size = 0.72 + (p.grams / 4000) * 0.6
@@ -155,73 +200,164 @@ function startWeigh(i) {
 function putSack() {
   if (S.screen !== 'weigh' || S.phase !== 'put') return
   S.phase = 'read'
-  const sp = stage.scalePos, sc = stage.scale.group.scale.x
   Object.assign(move, { t: 0, sec: 0.75, s0: sack.scale.x, s1: sack.scale.x })
-  move.from.copy(sack.position); move.to.set(sp.x, stage.scale.panTop * sc, sp.z)
-  setTimeout(() => { if (S.phase === 'read') { needle.target = prob().grams; say(...WEIGH.lines.read) } }, 700)
+  move.from.copy(sack.position); move.to.copy(panPos())
+  setTimeout(() => { if (S.screen === 'weigh' && S.phase === 'read') { needle.target = prob().grams; say(...WEIGH.lines.read) } }, 700)
   renderWeigh()
 }
 
 function pick(g) {
   if (S.phase !== 'read') return
-  if (g === prob().grams) {
+  const p = prob(), answer = S.screen === 'weigh' ? p.grams : p.op === '+' ? p.a + p.b : p.a - p.b
+  if (g === answer) {
     S.phase = 'done'; S.hint = false
-    say(...WEIGH.lines.right)
+    say(...(S.screen === 'weigh' ? WEIGH : SHARE).lines.right)
     chars.heungbu.cheer(); chars.haneul.cheer(); chars.dodam.cheer()
+    if (S.screen === 'share') { needle.target = answer; growSack(answer, 0.9); if (p.who) chars[p.who].cheer() }
   } else {
     S.tried.push(g); S.hint = true
-    say(...WEIGH.lines.wrong)
-    needle.vel += DIALS[prob().dial].max * 0.5 // 바늘을 한 번 흔들어 다시 보게 해요
+    if (S.screen === 'weigh') { say(...WEIGH.lines.wrong); needle.vel += DIALS[p.dial].max * 0.5 } // 바늘을 한 번 흔들어 다시 보게 해요
+    else say(...SHARE.lines.again)
   }
-  renderWeigh()
+  S.screen === 'weigh' ? renderWeigh() : renderShare()
 }
 
 function next() {
-  if (S.screen !== 'weigh' || S.phase !== 'done') return
-  if (S.i + 1 < WEIGH.problems.length) return startWeigh(S.i + 1)
-  S.screen = 'end'
-  say(...WEIGH.lines.end)
-  panel.innerHTML = `
-    <div class="titlebox">
-      <p class="kicker">1 ${WEIGH.name} 끝!</p>
-      <h2>맛보기는 여기까지예요</h2>
-      <p class="note">다음 화면 「이웃에게 쌀 나눠 주기」는 준비하고 있어요.</p>
-      <button class="btn big" id="again" type="button">처음으로</button>
-    </div>`
-  $('#again').onclick = showTitle
+  if (S.phase !== 'done') return
+  if (S.screen === 'weigh') {
+    if (S.i + 1 < WEIGH.problems.length) return startWeigh(S.i + 1)
+    say(...WEIGH.lines.end)
+    return startShare(0, true)
+  }
+  if (S.screen === 'share') {
+    if (S.i + 1 < SHARE.problems.length) return startShare(S.i + 1)
+    S.screen = 'end'
+    lineUp(null, 3)
+    say(...SHARE.lines.end)
+    panel.innerHTML = `
+      <div class="titlebox">
+        <p class="kicker">2 ${SHARE.name} 끝!</p>
+        <h2>맛보기는 여기까지예요</h2>
+        <p class="note">다음 화면 「물 붓기」는 준비하고 있어요.</p>
+        <button class="btn big" id="again" type="button">처음으로</button>
+      </div>`
+    $('#again').onclick = showTitle
+  }
 }
 
 function renderWeigh() {
   const p = prob(), n = WEIGH.problems.length
-  const dots = WEIGH.problems.map((_, k) => `<i class="${k < S.i || (k === S.i && S.phase === 'done') ? 'on' : k === S.i ? 'now' : ''}"></i>`).join('')
   let body
   if (S.phase === 'put') body = `<button class="btn big wide" id="put" type="button">쌀자루를 저울에 올리기</button>`
-  else if (S.phase === 'read') body = `<div class="opts">${S.opts.map((g) => `<button class="btn opt" type="button" data-g="${g}" ${S.tried.includes(g) ? 'disabled' : ''}>${fmtG(g)}</button>`).join('')}</div>`
+  else if (S.phase === 'read') body = optsHtml()
   else body = `<p class="answer">${fmtG(p.grams)}</p><button class="btn big wide" id="next" type="button">${S.i + 1 < n ? '다음' : '다 쟀어요'}</button>`
   panel.innerHTML = `
     <div class="quiz">
-      <header><span class="chip">1 ${WEIGH.name}</span><span class="dots" aria-label="${n}문제 가운데 ${S.i + 1}번째">${dots}</span></header>
+      ${head(1, WEIGH.name, WEIGH.problems)}
       <div class="dialwrap"><canvas id="dial" role="img" aria-label="저울 눈금판"></canvas></div>
       <p class="ask">${S.phase === 'put' ? '저울에 쌀자루를 올려 보세요.' : WEIGH.ask}</p>
       <div class="act">${body}</div>
     </div>`
-  if ($('#put')) $('#put').onclick = putSack
-  if ($('#next')) $('#next').onclick = next
+  wire()
+}
+const optsHtml = () => `<div class="opts">${S.opts.map((g) => `<button class="btn opt" type="button" data-g="${g}" ${S.tried.includes(g) ? 'disabled' : ''}>${fmtG(g)}</button>`).join('')}</div>`
+function wire() {
+  const on = (id, fn) => { if ($(id)) $(id).onclick = fn }
+  on('#put', putSack); on('#next', next); on('#plus', () => scoop(1)); on('#minus', () => scoop(-1)); on('#give', give)
   panel.querySelectorAll('.opt').forEach((b) => { b.onclick = () => pick(+b.dataset.g) })
   paintDial()
+}
+
+// ── 2번: 이웃에게 쌀 나눠 주기 ────────────────────────────
+function startShare(i, keepLine = false) {
+  S.screen = 'share'; S.i = i; S.tried = []; S.hint = false; S.count = 0
+  const p = prob()
+  S.phase = p.type === 'scoop' ? 'scoop' : 'read'
+  if (p.type === 'calc') S.opts = shuffle([p.op === '+' ? p.a + p.b : p.a - p.b, ...p.wrong])
+  const arriving = place !== 'gate'
+  if (arriving) setPlace('gate')
+  lineUp(p.who, i)
+  stage.scale.setDial(SHARE.dial)
+  sack.visible = true; sack.rotation.z = 0
+  needle.target = p.type === 'scoop' ? 0 : p.a
+  sack.position.copy(panPos())
+  if (arriving) { needle.v = needle.target; sack.scale.setScalar(sackSize(needle.target)); move.t = 1 }
+  else growSack(needle.target)
+  if (view !== 'share') flyTo('share', 1.8)
+  clearTimeout(startShare.t)
+  startShare.t = setTimeout(() => { if (S.screen === 'share' && S.i === i && S.phase !== 'done') say(...p.say) }, keepLine ? 2400 : 250)
+  renderShare()
+}
+
+function scoop(dir) {
+  if (S.screen !== 'share' || S.phase !== 'scoop') return
+  const n = S.count + dir
+  if (n < 0 || n > 6) return
+  S.count = n
+  needle.target = n * SHARE.scoop
+  growSack(needle.target, 0.6)
+  const bag = new THREE.Vector3(G.sackSpot[0], 0.75, G.sackSpot[1]), pan = panPos().add(new THREE.Vector3(0, 0.75, 0))
+  hop.t = 0; hop.from.copy(dir > 0 ? bag : pan); hop.to.copy(dir > 0 ? pan : bag)
+  renderShare()
+}
+function give() {
+  if (S.screen !== 'share' || S.phase !== 'scoop') return
+  const p = prob(), now = S.count * SHARE.scoop
+  if (now === p.want) {
+    S.phase = 'done'
+    say(...SHARE.lines.right)
+    chars.heungbu.cheer(); chars.haneul.cheer(); chars.dodam.cheer(); chars[p.who].cheer()
+  } else say(...(now < p.want ? SHARE.lines.more : SHARE.lines.less))
+  renderShare()
+}
+
+// 세로셈: kg 은 kg 끼리, g 은 g 끼리
+function sumHtml(p, done) {
+  const cell = (g) => { const kg = Math.floor(g / 1000), r = g % 1000; return `<span class="n">${kg || ''}</span><span class="u">${kg ? 'kg' : ''}</span><span class="n">${r || (kg ? '' : 0)}</span><span class="u">${r || !kg ? 'g' : ''}</span>` }
+  const res = p.op === '+' ? p.a + p.b : p.a - p.b
+  const blank = `<span class="n box kg"></span><span class="u">kg</span><span class="n box"></span><span class="u">g</span>`
+  return `<div class="sum" role="img" aria-label="${fmtG(p.a)} ${p.op === '+' ? '더하기' : '빼기'} ${fmtG(p.b)}">
+    <span class="op"></span>${cell(p.a)}
+    <span class="op">${p.op === '+' ? '+' : '−'}</span>${cell(p.b)}
+    <span class="bar"></span>
+    <span class="op"></span>${done ? `<span class="res">${cell(res)}</span>` : blank}
+  </div>`
+}
+
+function renderShare() {
+  const p = prob(), n = SHARE.problems.length, done = S.phase === 'done'
+  const nextBtn = `<button class="btn big wide" id="next" type="button">${S.i + 1 < n ? '다음' : '다 나눠 줬어요'}</button>`
+  let mid, body
+  if (p.type === 'scoop') {
+    const now = S.count * SHARE.scoop
+    const count = S.count ? `됫박 ${S.count}번 → ${now} g${now >= 1000 ? ` = ${fmtG(now)}` : ''}` : `됫박 한 번에 ${SHARE.scoop} g 씩 담겨요.`
+    mid = `<div class="dialwrap"><canvas id="dial" role="img" aria-label="저울 눈금판"></canvas></div>
+      <p class="ask">${nb(p.ask)}</p><p class="count">${nb(count)}</p>`
+    body = done ? nextBtn : `<div class="opts">
+        <button class="btn half" id="minus" type="button" ${S.count ? '' : 'disabled'}>덜어 내기</button>
+        <button class="btn half plus" id="plus" type="button">퍼 담기</button>
+      </div><button class="btn big wide" id="give" type="button">이만큼 드리기</button>`
+  } else {
+    mid = `<div class="calc"><div class="dialwrap"><canvas id="dial" role="img" aria-label="저울 눈금판"></canvas></div>${sumHtml(p, done)}</div>
+      ${S.hint && !done ? `<p class="hint">${nb(p.hint)}</p>` : ''}
+      <p class="ask">${nb(p.ask)}</p>`
+    body = done ? nextBtn : optsHtml()
+  }
+  panel.innerHTML = `<div class="quiz">${head(2, SHARE.name, SHARE.problems)}${mid}<div class="act">${body}</div></div>`
+  wire()
 }
 
 // 문제 칸의 큰 눈금판
 function paintDial() {
   const cv = $('#dial')
-  if (!cv || S.screen !== 'weigh') return
+  if (!cv || (S.screen !== 'weigh' && S.screen !== 'share')) return
   const box = cv.parentElement, side = Math.floor(Math.min(box.clientWidth, box.clientHeight))
   if (side < 10) return
   const px = Math.round(side * Math.min(window.devicePixelRatio || 1, 3))
   if (cv.width !== px) { cv.width = cv.height = px; cv.style.width = cv.style.height = side + 'px' }
-  const d = DIALS[prob().dial]
+  const key = S.screen === 'share' ? SHARE.dial : prob().dial, d = DIALS[key]
   const shown = ((needle.v % d.max) + d.max) % d.max
-  drawDial(cv.getContext('2d'), px, prob().dial, shown, { hint: S.hint, target: prob().grams })
+  drawDial(cv.getContext('2d'), px, key, shown, { hint: S.screen === 'weigh' && S.hint, target: prob().grams })
 }
 
 // 무대의 쌀자루를 눌러도 올라가요
@@ -238,7 +374,7 @@ addEventListener('keydown', (e) => {
   if (document.activeElement && document.activeElement.tagName === 'BUTTON') return // 고른 단추는 브라우저가 눌러 줘요
   if (S.screen === 'title') startWeigh(0)
   else if (S.screen === 'weigh' && S.phase === 'put') putSack()
-  else if (S.screen === 'weigh' && S.phase === 'done') next()
+  else if (S.phase === 'done' && (S.screen === 'weigh' || S.screen === 'share')) next()
   else if (S.screen === 'end') showTitle()
 })
 
@@ -265,6 +401,13 @@ function tick() {
   } else if (S.screen === 'weigh' && S.phase === 'put') {
     sack.rotation.z = Math.sin(t * 5) * 0.06 // 눌러 달라고 살랑살랑
   } else sack.rotation.z = 0
+  // 됫박이 자루와 저울 사이를 오가요
+  if (hop.t < 1) {
+    hop.t = Math.min(1, hop.t + dt / hop.sec)
+    doe.visible = hop.t < 1
+    doe.position.lerpVectors(hop.from, hop.to, hop.t)
+    doe.position.y += Math.sin(Math.PI * hop.t) * 0.5
+  }
   // 저울 바늘 (용수철처럼 조금 흔들리다 멈춰요)
   const before = needle.v
   needle.vel += ((needle.target - needle.v) * 70 - needle.vel * 9) * dt
@@ -288,6 +431,7 @@ function tick() {
 applyQuality()
 camera.position.set(8, 9, 14)
 showTitle()
+if (params.get('scene') === 'share') startShare(0) // 주소에 ?scene=share 를 붙이면 2번 화면부터
 tick()
 document.fonts.ready.then(() => { stage.scale.setDial('four'); stage.scale.setDial(S.screen === 'weigh' ? prob().dial : 'two'); paintDial(); $('#boot').remove() })
-window.__heungbu = { S, needle, flyTo, quality: () => (qLow ? 'low' : 'high'), camera, controls }
+window.__heungbu = { S, needle, flyTo, chars, quality: () => (qLow ? 'low' : 'high'), camera, controls }

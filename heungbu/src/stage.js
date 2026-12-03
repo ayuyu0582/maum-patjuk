@@ -172,6 +172,24 @@ export function makeSack() {
   return g
 }
 
+// 됫박: 쌀을 퍼 담는 네모난 나무 그릇
+export function makeDoe() {
+  const g = new THREE.Group()
+  g.add(at(box(0.26, 0.16, 0.26, 0xb98552, { line: 0.014, cast: false }), 0, 0.08, 0))
+  const r = rice(0.115, 0.5); r.castShadow = false
+  g.add(at(r, 0, 0.16, 0))
+  return g
+}
+// 입을 벌린 큰 쌀자루 (사립문 옆에서 퍼 담는 자루)
+function openSack() {
+  const g = new THREE.Group()
+  g.add(at(part(new RoundedBoxGeometry(0.7, 0.62, 0.56, 4, 0.13), 0xead9b2), 0, 0.31, 0))
+  g.add(at(part(new THREE.TorusGeometry(0.24, 0.05, 8, 18), 0xead9b2, { line: 0.014 }), 0, 0.63, 0))
+  g.children[1].rotation.x = Math.PI / 2
+  g.add(at(rice(0.23, 0.45), 0, 0.62, 0))
+  return g
+}
+
 // 멍석: 짚을 엮은 무늬
 function matTexture() {
   const W = 512, H = 352, c = document.createElement('canvas'); c.width = W; c.height = H
@@ -287,6 +305,16 @@ export function buildStage(scene) {
   scale.group.scale.setScalar(1.25)
   add(scale.group, 0.15, 0.95)
 
+  // 사립문 안쪽 자리: 저울을 옮겨 놓고 이웃에게 쌀을 나눠 줘요
+  const d = [Math.sin(GATE), Math.cos(GATE)], r = [-d[1], d[0]] // d = 문 쪽, r = 마당에서 문을 볼 때 오른쪽
+  const P2 = (a, b = 0) => [d[0] * a + r[0] * b, d[1] * a + r[1] * b]
+  const gate = {
+    angle: GATE, scale: P2(4.3), sackSpot: P2(3.75, -1.25), look: P2(-3),
+    customer: P2(5.45, 0.95), queue: [P2(5.95), P2(6.65, 0.6), P2(7.25, -0.5)], served: [P2(6.1, -2.15), P2(6.2, 2.0), P2(4.95, -2.4)],
+    heungbu: P2(5.1, -1.2), haneul: P2(3.45, 1.25), dodam: P2(3.7, 1.9), view: P2(4.75, -0.1),
+  }
+  add(openSack(), ...gate.sackSpot, GATE + Math.PI)
+
   // 빛: 해 하나와 하늘빛. 그림자는 처음에 한 번만 계산해요.
   scene.add(new THREE.HemisphereLight(0xfffaf0, 0xe6d6c0, 1.5))
   const sun = new THREE.DirectionalLight(0xfff1d2, 2.3)
@@ -317,5 +345,5 @@ export function buildStage(scene) {
       for (const h of c.hulls) h.visible = c.k > 0.6
     }
   }
-  return { scale, update, scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
+  return { scale, update, gate, scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
 }

@@ -68,6 +68,13 @@ function limbs(g, { arm, hand = SKIN, leg, shoe, legLen = 0.16, legR = 0.075, y0
   return arms
 }
 
+// 이웃: 한복 차림. 윗옷·아래옷 색과 머리 모양만 달라요.
+const NEIGHBOR = {
+  granny: { top: 0xcdb8ea, bottom: 0xa3a3a1, skirt: true, hair: 0xd9d9d6, style: 'bun', shoe: 0xfaf5ea, size: 1.0 },
+  uncle: { top: 0x96623f, bottom: 0xfaf5ea, hair: 0x2a211c, style: 'band', shoe: 0xcfae6a, size: 1.16, brow: true },
+  kid: { top: 0xf7a8c4, bottom: 0x2e3f6e, hair: 0x2a211c, style: 'braid', shoe: 0xcfae6a, size: 0.86 },
+}
+
 function build(kind) {
   const g = new THREE.Group(), inner = new THREE.Group()
   g.add(inner)
@@ -89,6 +96,40 @@ function build(kind) {
     const stem = P(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 10), 0x2a211c)
     stem.position.y = R + 0.03
     h.userData.extra = [hair, knot, stem]
+  } else if (NEIGHBOR[kind]) {
+    const n = NEIGHBOR[kind]
+    const body = P(new THREE.CylinderGeometry(0.2, 0.27, 0.4, 16), n.top)
+    body.position.y = y0 + 0.2
+    const tie = P(new THREE.BoxGeometry(0.05, 0.16, 0.03), 0xfaf5ea, 0.01)
+    tie.position.set(0.04, y0 + 0.27, 0.235); tie.rotation.z = -0.3
+    inner.add(body, tie)
+    if (n.skirt) {
+      const sk = P(new THREE.CylinderGeometry(0.275, 0.37, 0.24, 16), n.bottom)
+      sk.position.y = 0.15
+      inner.add(sk)
+    }
+    arms = limbs(inner, { arm: n.top, leg: n.bottom, shoe: n.shoe, y0, legR: 0.09 })
+    h = head({ brow: n.brow })
+    const ex = [hairCap(n.hair, 0.36 * Math.PI)]
+    if (n.style === 'band') {
+      const knot = P(new THREE.SphereGeometry(0.085, 12, 10), n.hair); knot.position.y = R + 0.1
+      const stem = P(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 10), n.hair); stem.position.y = R + 0.03
+      const band = P(new THREE.TorusGeometry(R * 1.0, 0.028, 6, 24), 0xfaf5ea, 0.008)
+      band.rotation.x = Math.PI / 2; band.position.y = 0.15
+      ex.push(knot, stem, band)
+    } else {
+      ex.push(hairCap(n.hair, 0.6 * Math.PI, Math.PI * 1.05))
+      if (n.style === 'bun') {
+        const bun = P(new THREE.SphereGeometry(0.11, 12, 10), n.hair); bun.position.set(0, -0.08, -R * 1.02)
+        const pin = P(new THREE.CylinderGeometry(0.014, 0.014, 0.3, 6), 0x8a5a3a, 0.006); pin.rotation.z = Math.PI / 2; pin.position.set(0, -0.08, -R * 1.08)
+        ex.push(bun, pin)
+      } else {
+        const braid = P(new THREE.CapsuleGeometry(0.05, 0.26, 4, 8), n.hair); braid.position.set(0, -0.34, -R * 0.98)
+        const bow = P(new THREE.SphereGeometry(0.06, 8, 6), 0xd8452e, 0.01); bow.position.set(0, -0.5, -R * 0.98)
+        ex.push(braid, bow)
+      }
+    }
+    h.userData.extra = ex
   } else {
     const hoodie = kind === 'haneul' ? mat(0xffe640, { emissive: 0x4a3a00 }) : 0x3f86d8 // 하늘: 밝은 노랑
     const body = P(new THREE.CylinderGeometry(0.19, 0.25, 0.38, 16), hoodie)
@@ -164,15 +205,24 @@ function build(kind) {
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.012
   g.add(blob)
 
+  const goal = { on: false, x: 0, z: 0, fx: 0, fz: 0 }
   let talk = 0, cheer = 0, blinkAt = 1 + Math.random() * 3, phase = Math.random() * 6
   return {
     group: g,
     face(x, z) { g.rotation.y = Math.atan2(x - g.position.x, z - g.position.z) },
+    // (x, z) 로 걸어가서 (fx, fz) 쪽을 봐요
+    walkTo(x, z, fx, fz) { Object.assign(goal, { on: true, x, z, fx, fz }) },
     talk(sec = 1.8) { talk = sec },
     cheer(sec = 1.4) { cheer = sec },
     update(dt, t) {
       talk = Math.max(0, talk - dt); cheer = Math.max(0, cheer - dt)
-      const hop = talk > 0 ? Math.abs(Math.sin(t * 9)) * 0.05 : 0
+      let walking = false
+      if (goal.on) {
+        const dx = goal.x - g.position.x, dz = goal.z - g.position.z, d = Math.hypot(dx, dz), step = 3.2 * dt
+        if (d <= step) { g.position.x = goal.x; g.position.z = goal.z; goal.on = false; g.rotation.y = Math.atan2(goal.fx - goal.x, goal.fz - goal.z) }
+        else { g.position.x += (dx / d) * step; g.position.z += (dz / d) * step; g.rotation.y = Math.atan2(dx, dz); walking = true }
+      }
+      const hop = walking ? Math.abs(Math.sin(t * 12)) * 0.07 : talk > 0 ? Math.abs(Math.sin(t * 9)) * 0.05 : 0
       const jump = cheer > 0 ? Math.abs(Math.sin(t * 8)) * 0.16 : 0
       inner.position.y = hop + jump
       inner.scale.y = 1 + Math.sin(t * 2 + phase) * 0.012
@@ -187,7 +237,8 @@ function build(kind) {
 }
 
 export function makeChars() {
-  const all = { heungbu: build('heungbu'), haneul: build('haneul'), dodam: build('dodam') }
+  const all = { heungbu: build('heungbu'), haneul: build('haneul'), dodam: build('dodam'), granny: build('granny'), uncle: build('uncle'), kid: build('kid') }
   all.heungbu.group.scale.setScalar(1.18)
+  for (const k in NEIGHBOR) all[k].group.scale.setScalar(NEIGHBOR[k].size)
   return all
 }

@@ -49,9 +49,44 @@ for (let i = 0; i < 3; i++) {
   check(await page.evaluate(() => { const r = document.querySelector('#next').getBoundingClientRect(); return r.height >= 56 && r.bottom <= innerHeight }), '다음 단추가 작거나 화면 밖이에요')
   await page.click('#next', T)
 }
+
+// 2번 화면: 이웃에게 쌀 나눠 주기
+const needleAt = (g) => page.waitForFunction((v) => window.__heungbu.needle.v === v, g, T).catch(() => errs.push(`CHECK 바늘이 ${g} 에 멈추지 않았어요`))
+await page.waitForSelector('#plus', T)
+await settle(4500)
+await shot('2-scoop-start')
+check((await page.locator('#say .who').textContent()) === '이웃 할머니', '할머니의 주문이 나오지 않았어요')
+await page.click('#plus', T); await page.click('#plus', T)
+await page.click('#give', T) // 모자란 채로 드려 봐요
+check((await page.locator('#say .who').textContent()) === '도담' && !(await page.locator('#next').count()), '모자랄 때 도움말이 없어요')
+await page.click('#plus', T)
+await needleAt(1500)
+check((await page.locator('.count').textContent()).replace(/\s/g, ' ').includes('1500 g = 1 kg 500 g'), '1500 g = 1 kg 500 g 표시가 없어요')
+await shot('2-scoop-3')
+await page.click('#give', T)
+await page.waitForSelector('#next', T)
+await page.click('#next', T)
+const sums = [['4 kg 900 g', 4900], ['1 kg 250 g', 1250], ['2 kg 300 g', 2300], ['1 kg 700 g', 1700]]
+for (let i = 0; i < sums.length; i++) {
+  const [text, grams] = sums[i]
+  await page.waitForSelector('.sum', T)
+  await settle(1800)
+  if (i === 0) await shot('2-add')
+  check(await page.evaluate(() => { const r = document.querySelector('.sum').getBoundingClientRect(), d = document.querySelector('#dial').getBoundingClientRect(), p = document.querySelector('#panel').getBoundingClientRect(); return r.right <= p.right && r.left >= p.left && d.left >= p.left && d.right <= p.right && d.width >= 90 }), `세로셈이나 눈금판이 문제 칸 밖이에요 (계산 ${i + 1})`)
+  await page.locator('.opt').filter({ hasNotText: new RegExp(`^${text}$`) }).first().click(T)
+  check((await page.locator('.hint').count()) === 1 && (await page.locator('.opt:disabled').count()) === 1, `틀렸을 때 도움말이 없어요 (계산 ${i + 1})`)
+  if (i === 2) { await settle(600); await shot('2-carry-hint') }
+  await page.locator('.opt', { hasText: new RegExp(`^${text}$`) }).click(T)
+  await page.waitForSelector('#next', T)
+  await needleAt(grams)
+  check((await page.locator('.sum .res').textContent()).replace(/\s+/g, '') === text.replace(/\s+/g, ''), `세로셈 답이 달라요 (계산 ${i + 1})`)
+  if (i === 3) await shot('2-borrow-done')
+  check(await page.evaluate(() => { const r = document.querySelector('#next').getBoundingClientRect(); return r.height >= 56 && r.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight }), `다음 단추가 화면 밖이에요 (계산 ${i + 1})`)
+  await page.click('#next', T)
+}
 await page.waitForSelector('#again', T)
 await settle(800)
-await shot('2-end')
+await shot('3-end')
 await page.click('#again', T)
 await page.waitForSelector('#start', T)
 console.log(JSON.stringify({ size: `${w}x${h}`, quality: await page.evaluate(() => window.__heungbu.quality()), errors: errs }, null, 1))
