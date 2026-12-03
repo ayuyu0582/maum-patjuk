@@ -1,5 +1,5 @@
 // 자동 점검: node heungbu/test/e2e.mjs [가로] [세로] [사진 폴더] [화질 high|low|auto]
-// 첫 화면부터 맛보기 끝까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
+// 첫 화면부터 맛보기 끝(3번 화면)까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
 import { chromium } from 'playwright'
 const [w = '390', h = '844', shots = '', q = 'high'] = process.argv.slice(2)
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] })
@@ -84,9 +84,57 @@ for (let i = 0; i < sums.length; i++) {
   check(await page.evaluate(() => { const r = document.querySelector('#next').getBoundingClientRect(); return r.height >= 56 && r.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight }), `다음 단추가 화면 밖이에요 (계산 ${i + 1})`)
   await page.click('#next', T)
 }
+
+// 3번 화면: 물 붓기
+const who = () => page.locator('#say .who').textContent()
+const inPanel = (sel) => page.evaluate((q) => { const p = document.querySelector('#panel').getBoundingClientRect(); return [...document.querySelectorAll(q)].every((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= p.left - 1 && r.right <= p.right + 1 && r.top >= p.top - 1 && r.bottom <= p.bottom + 1 }) }, sel)
+const nextOk = () => page.evaluate(() => { const r = document.querySelector('#next').getBoundingClientRect(); return r.height >= 56 && r.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight })
+const fills = [['jar', 6, '6번', '5번'], ['pot', 8, '8번', '9번']]
+for (let i = 0; i < fills.length; i++) {
+  const [vessel, n, right, wrong] = fills[i]
+  await page.waitForSelector('#pour', T)
+  await settle(i ? 1500 : 5000)
+  if (i === 0) { await shot('3-pour-start'); check((await who()) === '흥부 아내', '흥부 아내의 부탁이 나오지 않았어요') }
+  check(await page.evaluate(() => { const r = document.querySelector('#pour').getBoundingClientRect(); return r.height >= 56 && r.bottom <= innerHeight }), '붓기 단추가 작거나 화면 밖이에요')
+  for (let k = 1; k <= n; k++) {
+    await page.click('#pour', T)
+    check((await page.locator('.tally i').count()) === k, `바가지 그림이 ${k}개가 아니에요 (${vessel})`)
+    await page.waitForTimeout(250)
+    if (i === 0 && k === 3) { await settle(1800); await shot('3-pour-3') }
+  }
+  await page.waitForSelector('.opt', T) // 가득 차면 몇 번인지 물어요
+  await page.waitForFunction((v) => window.__heungbu.pour.level[v] === 1, vessel, T).catch(() => errs.push(`CHECK 무대의 ${vessel} 에 물이 가득 차지 않았어요`))
+  check((await who()) === '하늘', '가득 찼을 때 하늘의 말이 없어요')
+  check(await inPanel('.fig svg, .tally i, .opt'), `그릇 그림이나 보기가 문제 칸 밖이에요 (${vessel})`)
+  if (i === 1) { await settle(1200); await shot('3-pot-full') }
+  await page.locator('.opt', { hasText: new RegExp(`^${wrong}$`) }).click(T)
+  check((await page.locator('.tally.num').count()) === 1 && (await page.locator('.opt:disabled').count()) === 1 && (await who()) === '도담', `틀렸을 때 세어 보는 도움말이 없어요 (${vessel})`)
+  if (i === 0) { await settle(700); await shot('3-count-hint') }
+  await page.locator('.opt', { hasText: new RegExp(`^${right}$`) }).click(T)
+  await page.waitForSelector('#next', T)
+  check((await page.locator('.answer').textContent()) === `바가지로 ${right}`, `정답 표시가 달라요 (${vessel})`)
+  check(await nextOk(), `다음 단추가 화면 밖이에요 (${vessel})`)
+  await page.click('#next', T)
+}
+const picks = [['.pic.two', '솥, 2번', '물동이, 14번', '3-compare-hint'], ['.tally i.cup', '바가지', '종지', '3-cups-hint']]
+for (const [sel, right, wrong, name] of picks) {
+  await page.waitForSelector(sel, T)
+  await settle(1500)
+  check((await who()) === '도담', `도담의 말이 없어요 (${right})`)
+  await page.locator('.opt', { hasText: new RegExp(`^${wrong}$`) }).click(T)
+  check((await page.locator('.hint').count()) === 1 && (await page.locator('.opt:disabled').count()) === 1, `틀렸을 때 도움말이 없어요 (${right})`)
+  check(await inPanel('.fig svg, .tally i, .opt, .hint, .ask, .cap'), `그림이나 글이 문제 칸 밖이에요 (${right})`)
+  await settle(700); await shot(name)
+  await page.locator('.opt', { hasText: new RegExp(`^${right}$`) }).click(T)
+  await page.waitForSelector('#next', T)
+  check(await nextOk() && await inPanel('.answer, .fig svg'), `정답 글이나 다음 단추가 화면 밖이에요 (${right})`)
+  if (right === '바가지') { await settle(700); await shot('3-cups-done') }
+  await page.click('#next', T)
+}
 await page.waitForSelector('#again', T)
 await settle(800)
-await shot('3-end')
+await shot('9-end')
+check((await page.locator('.kicker').textContent()).includes('3 물 붓기'), '끝 화면 글이 달라요')
 await page.click('#again', T)
 await page.waitForSelector('#start', T)
 console.log(JSON.stringify({ size: `${w}x${h}`, quality: await page.evaluate(() => window.__heungbu.quality()), errors: errs }, null, 1))

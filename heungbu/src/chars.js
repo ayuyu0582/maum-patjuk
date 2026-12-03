@@ -68,8 +68,9 @@ function limbs(g, { arm, hand = SKIN, leg, shoe, legLen = 0.16, legR = 0.075, y0
   return arms
 }
 
-// 이웃: 한복 차림. 윗옷·아래옷 색과 머리 모양만 달라요.
+// 한복 차림: 흥부 아내와 이웃. 윗옷·아래옷 색과 머리 모양만 달라요.
 const NEIGHBOR = {
+  wife: { top: 0xfff3a6, glow: 0x3a3208, bottom: 0x7cc46a, skirt: true, apron: true, hair: 0x2a211c, style: 'bun', shoe: 0xfaf5ea, size: 1.1 }, // 연노랑 저고리, 풀빛 치마, 흰 앞치마
   granny: { top: 0xcdb8ea, bottom: 0xa3a3a1, skirt: true, hair: 0xd9d9d6, style: 'bun', shoe: 0xfaf5ea, size: 1.0 },
   uncle: { top: 0x96623f, bottom: 0xfaf5ea, hair: 0x2a211c, style: 'band', shoe: 0xcfae6a, size: 1.16, brow: true },
   kid: { top: 0xf7a8c4, bottom: 0x2e3f6e, hair: 0x2a211c, style: 'braid', shoe: 0xcfae6a, size: 0.86 },
@@ -98,7 +99,8 @@ function build(kind) {
     h.userData.extra = [hair, knot, stem]
   } else if (NEIGHBOR[kind]) {
     const n = NEIGHBOR[kind]
-    const body = P(new THREE.CylinderGeometry(0.2, 0.27, 0.4, 16), n.top)
+    const top = n.glow ? mat(n.top, { emissive: n.glow }) : n.top // 밝은 색은 누렇게 죽지 않게 살짝 빛을 더해요
+    const body = P(new THREE.CylinderGeometry(0.2, 0.27, 0.4, 16), top)
     body.position.y = y0 + 0.2
     const tie = P(new THREE.BoxGeometry(0.05, 0.16, 0.03), 0xfaf5ea, 0.01)
     tie.position.set(0.04, y0 + 0.27, 0.235); tie.rotation.z = -0.3
@@ -108,7 +110,14 @@ function build(kind) {
       sk.position.y = 0.15
       inner.add(sk)
     }
-    arms = limbs(inner, { arm: n.top, leg: n.bottom, shoe: n.shoe, y0, legR: 0.09 })
+    if (n.apron) { // 치마 앞을 덮는 흰 앞치마
+      const ap = P(new THREE.CylinderGeometry(0.296, 0.378, 0.2, 12, 1, true, -0.8, 1.6), mat(0xffffff, { side: THREE.DoubleSide, emissive: 0x2a2a2a }), 0.01)
+      ap.position.y = 0.14
+      const band = P(new THREE.CylinderGeometry(0.285, 0.29, 0.035, 16), 0xffffff, 0.008)
+      band.position.y = 0.255
+      inner.add(ap, band)
+    }
+    arms = limbs(inner, { arm: top, leg: n.bottom, shoe: n.shoe, y0, legR: 0.09 })
     h = head({ brow: n.brow })
     const ex = [hairCap(n.hair, 0.36 * Math.PI)]
     if (n.style === 'band') {
@@ -210,6 +219,8 @@ function build(kind) {
   return {
     group: g,
     face(x, z) { g.rotation.y = Math.atan2(x - g.position.x, z - g.position.z) },
+    // 걷지 않고 바로 (x, z) 에 서서 (fx, fz) 쪽을 봐요
+    jumpTo(x, z, fx, fz) { goal.on = false; g.position.set(x, 0, z); g.rotation.y = Math.atan2(fx - x, fz - z) },
     // (x, z) 로 걸어가서 (fx, fz) 쪽을 봐요
     walkTo(x, z, fx, fz) { Object.assign(goal, { on: true, x, z, fx, fz }) },
     talk(sec = 1.8) { talk = sec },
@@ -237,7 +248,7 @@ function build(kind) {
 }
 
 export function makeChars() {
-  const all = { heungbu: build('heungbu'), haneul: build('haneul'), dodam: build('dodam'), granny: build('granny'), uncle: build('uncle'), kid: build('kid') }
+  const all = { heungbu: build('heungbu'), wife: build('wife'), haneul: build('haneul'), dodam: build('dodam'), granny: build('granny'), uncle: build('uncle'), kid: build('kid') }
   all.heungbu.group.scale.setScalar(1.18)
   for (const k in NEIGHBOR) all[k].group.scale.setScalar(NEIGHBOR[k].size)
   return all

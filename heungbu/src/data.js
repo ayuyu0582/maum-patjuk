@@ -2,7 +2,7 @@
 export const TITLE = '흥부네 저울로 고고~!'
 export const SUBTITLE = '3학년 2학기 수학 5단원 무게와 들이'
 
-export const WHO = { haneul: '하늘', dodam: '도담', heungbu: '흥부', granny: '이웃 할머니', uncle: '이웃 아저씨', kid: '이웃 아이' }
+export const WHO = { haneul: '하늘', dodam: '도담', heungbu: '흥부', wife: '흥부 아내', granny: '이웃 할머니', uncle: '이웃 아저씨', kid: '이웃 아이' }
 
 // 첫 화면에서 번갈아 나오는 말
 export const TITLE_LINES = [
@@ -69,6 +69,45 @@ export const SHARE = {
       say: ['heungbu', '할머니께 1 kg 500 g 을 더 드리자꾸나.'],
       ask: '3 kg 200 g 이 든 자루에서 덜어 드리면 남는 쌀은 얼마일까요?',
       hint: '200 g 에서 500 g 을 뺄 수 없어요. 1 kg 을 1000 g 으로 바꿔요.' },
+  ],
+}
+
+// 3번 화면: 물 붓기 (우물가)
+// fill = 바가지로 가득 채우고 몇 번 부었는지 세기, pick = 보기에서 고르기
+// opts 는 보기, answer 는 정답이 보기에서 몇 번째인지 (0 부터 세요)
+export const POUR = {
+  name: '물 붓기',
+  pourButton: '바가지로 한 번 붓기',
+  lines: {
+    full: ['haneul', '가득 찼어! 바가지로 몇 번 부었는지 세어 봐.'],
+    count: ['dodam', '바가지 그림을 하나씩 세어 보자.'],
+    again: ['dodam', '괜찮아. 도움말을 보고 다시 생각해 보자.'],
+    right: ['wife', '고맙구나! 아주 꼼꼼하게 잘했어.'],
+    end: ['haneul', '이제 물이 몇 L 인지 재어 보자!'],
+  },
+  problems: [
+    { type: 'fill', vessel: 'jar', total: 6,
+      say: ['wife', '국을 끓이려는데, 물동이에 물을 가득 채워 주겠니?'],
+      task: '바가지로 물동이에 물을 가득 부어 보세요.',
+      ask: '물동이를 가득 채우는 데 바가지로 몇 번 부었나요?',
+      opts: ['5번', '6번', '7번', '8번'], answer: 1 },
+    { type: 'fill', vessel: 'pot', total: 8,
+      say: ['wife', '이번에는 솥에도 물을 가득 채워 주렴.'],
+      task: '바가지로 솥에 물을 가득 부어 보세요.',
+      ask: '솥을 가득 채우는 데 바가지로 몇 번 부었나요?',
+      opts: ['6번', '7번', '8번', '9번'], answer: 2 },
+    { type: 'pick', show: 'both',
+      say: ['dodam', '물동이는 6번, 솥은 8번 부었어.'],
+      ask: '어느 그릇에 바가지로 몇 번만큼 물이 더 많이 들어갈까요?',
+      opts: ['솥, 2번', '물동이, 2번', '솥, 14번', '물동이, 14번'], answer: 0,
+      hint: '많이 부은 그릇이 들이가 더 많아요. 8번은 6번보다 몇 번 더 많을까요?',
+      done: '솥이 물동이보다 바가지 2번만큼 물이 더 많이 들어가요.' },
+    { type: 'pick', show: 'cups', cups: 12,
+      say: ['dodam', '나는 작은 종지로 물동이를 채워 봤어. 12번이나 부었어!'],
+      ask: '바가지와 종지 가운데 들이가 더 많은 것은 어느 것일까요?',
+      opts: ['바가지', '종지', '둘이 같아요', '알 수 없어요'], answer: 0,
+      hint: '같은 물동이를 채울 때, 적게 부은 그릇이 한 번에 더 많이 담아요.',
+      done: '적게 부은 바가지가 종지보다 들이가 더 많아요.' },
   ],
 }
 

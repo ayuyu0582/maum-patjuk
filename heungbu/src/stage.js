@@ -85,19 +85,62 @@ function kitchen(cut) {
 }
 
 function well() {
+  // 앞(+Z)이 마당 쪽. 물동이·솥·바가지는 따로 만들어 앞에 놓아요.
   const g = new THREE.Group()
   g.add(at(cyl(0.62, 0.68, 0.55, STONE, 18), 0, 0.275, 0))
   const water = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), new THREE.MeshBasicMaterial({ color: 0x4f8fb5 }))
   water.rotation.x = -Math.PI / 2; g.add(at(water, 0, 0.56, 0))
   for (const x of [-0.7, 0.7]) g.add(at(box(0.11, 1.5, 0.11, WOOD), x, 0.75, 0))
   g.add(at(box(1.7, 0.1, 0.12, WOOD), 0, 1.5, 0))
-  g.add(at(cyl(0.008, 0.008, 0.6, 0x3a2a1c, 4, { line: 0 }), 0, 1.18, 0))
-  g.add(at(cyl(0.15, 0.11, 0.2, 0xa9744a, 12), 0, 0.82, 0)) // 두레박
-  const jar = sph(0.3, 0x9a5f3c); jar.scale.y = 0.95 // 물동이
-  g.add(at(jar, 1.05, 0.28, 0.55))
-  g.add(at(cyl(0.2, 0.2, 0.05, 0x7e4b2e, 14), 1.05, 0.56, 0.55))
-  const dip = part(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xe4d59a, { side: THREE.DoubleSide }), { line: 0.012 })
-  g.add(at(dip, -0.2, 0.74, 0.62)) // 바가지
+  g.add(at(cyl(0.008, 0.008, 0.42, 0x3a2a1c, 4, { line: 0 }), 0, 1.27, 0))
+  g.add(at(cyl(0.15, 0.11, 0.2, 0xa9744a, 12), 0, 0.98, 0)) // 두레박
+  return g
+}
+
+// 물을 담는 그릇: 물동이(jar)와 솥(pot). 옆에서 본 반쪽 모양 [반지름, 높이] 을 한 바퀴 돌려 만들어요.
+const WATER = 0x5aa9dc
+const VESSEL = {
+  jar: { color: 0xa9683f, pts: [[0.2, 0], [0.32, 0.06], [0.39, 0.2], [0.38, 0.33], [0.33, 0.44], [0.31, 0.5], [0.35, 0.56]], from: 0.07, to: 0.47 }, // 입이 넓어 물이 잘 보여요
+  pot: { color: 0x3f3f45, pts: [[0.24, 0], [0.4, 0.08], [0.48, 0.22], [0.47, 0.36], [0.45, 0.43]], from: 0.07, to: 0.39 },
+}
+function makeVessel(kind) {
+  const v = VESSEL[kind], g = new THREE.Group()
+  g.add(part(new THREE.LatheGeometry(v.pts.map(([r, y]) => new THREE.Vector2(r, y)), 24), mat(v.color, { side: THREE.DoubleSide })))
+  const floor = part(new THREE.CircleGeometry(v.pts[0][0], 24), v.color, { line: 0, cast: false })
+  floor.rotation.x = -Math.PI / 2
+  g.add(at(floor, 0, 0.012, 0))
+  if (kind === 'pot') { // 솥전: 솥 둘레에 두른 테
+    const rim = part(new THREE.TorusGeometry(0.5, 0.035, 8, 28), v.color, { line: 0.014 })
+    rim.rotation.x = Math.PI / 2
+    g.add(at(rim, 0, 0.3, 0))
+  }
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: WATER }))
+  water.rotation.x = -Math.PI / 2; water.visible = false
+  g.add(water)
+  const radiusAt = (y) => {
+    for (let i = 1; i < v.pts.length; i++) {
+      const [r0, y0] = v.pts[i - 1], [r1, y1] = v.pts[i]
+      if (y <= y1) return r0 + (r1 - r0) * (y - y0) / (y1 - y0)
+    }
+    return v.pts.at(-1)[0]
+  }
+  // 물 높이: 0 = 비었어요, 1 = 가득
+  const setLevel = (k) => {
+    const y = v.from + (v.to - v.from) * k
+    water.visible = k > 0.01
+    water.position.y = y
+    water.scale.setScalar(radiusAt(y) - 0.012)
+  }
+  return { group: g, setLevel, top: v.pts.at(-1)[1] }
+}
+// 바가지(박을 반으로 가른 물 바가지)와 종지(작은 사기 그릇)
+function makeBowl(r, color) {
+  const g = new THREE.Group()
+  g.add(part(new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(color, { side: THREE.DoubleSide }), { line: 0.014, cast: false }))
+  const water = new THREE.Mesh(new THREE.CircleGeometry(r * 0.92, 16), new THREE.MeshBasicMaterial({ color: WATER }))
+  water.rotation.x = -Math.PI / 2; water.position.y = -r * 0.28
+  g.add(water)
+  g.userData.water = water
   return g
 }
 
@@ -279,7 +322,6 @@ export function buildStage(scene) {
   const add = (o, x, z, ry = 0) => { o.position.set(x, 0, z); o.rotation.y = ry; scene.add(o); return o }
   add(house(cut), 0, -4.35)
   add(kitchen(cut), -4.6, -0.4, Math.PI / 2)
-  add(well(), 4.5, 1.3, -0.5)
   add(tree(cut), 4.9, -2.9)
   add(jars(), 3.35, -4.3, -0.35)
   const GATE = 0.62
@@ -306,14 +348,34 @@ export function buildStage(scene) {
   add(scale.group, 0.15, 0.95)
 
   // 사립문 안쪽 자리: 저울을 옮겨 놓고 이웃에게 쌀을 나눠 줘요
-  const d = [Math.sin(GATE), Math.cos(GATE)], r = [-d[1], d[0]] // d = 문 쪽, r = 마당에서 문을 볼 때 오른쪽
-  const P2 = (a, b = 0) => [d[0] * a + r[0] * b, d[1] * a + r[1] * b]
+  // frame(각도)(a, b): 마당 한가운데에서 그 방향으로 a 만큼, 그쪽을 볼 때 오른쪽으로 b 만큼 간 자리
+  const frame = (ang) => { const d = [Math.sin(ang), Math.cos(ang)]; return (a, b = 0) => [d[0] * a - d[1] * b, d[1] * a + d[0] * b] }
+  const P2 = frame(GATE)
   const gate = {
     angle: GATE, scale: P2(4.3), sackSpot: P2(3.75, -1.25), look: P2(-3),
     customer: P2(5.45, 0.95), queue: [P2(5.95), P2(6.65, 0.6), P2(7.25, -0.5)], served: [P2(6.1, -2.15), P2(6.2, 2.0), P2(4.95, -2.4)],
     heungbu: P2(5.1, -1.2), haneul: P2(3.45, 1.25), dodam: P2(3.7, 1.9), view: P2(4.75, -0.1),
   }
   add(openSack(), ...gate.sackSpot, GATE + Math.PI)
+
+  // 우물가 자리: 물동이와 솥을 나란히 놓고, 바가지로 물을 부어요
+  const WELL = [4.5, 1.3], WA = Math.atan2(WELL[0], WELL[1]), wr = Math.hypot(...WELL), W2 = frame(WA)
+  add(well(), ...WELL, WA + Math.PI)
+  const vessels = { jar: makeVessel('jar'), pot: makeVessel('pot') }
+  add(vessels.jar.group, ...W2(3.3, 0.45))
+  add(vessels.pot.group, ...W2(3.3, -0.75))
+  const dipHome = new THREE.Vector3(W2(wr - 0.27, 0.1)[0], 0.68, W2(wr - 0.27, 0.1)[1]) // 우물물에 띄워 둔 바가지
+  const dipper = makeBowl(0.19, 0xf0dc9a)
+  dipper.position.copy(dipHome); dipper.userData.water.visible = false
+  const cup = makeBowl(0.1, 0xffffff) // 도담이 쓰는 작은 종지
+  cup.position.set(W2(2.72, 0.3)[0], 0.1, W2(2.72, 0.3)[1]); cup.visible = false
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.04, 0.3, 8), new THREE.MeshBasicMaterial({ color: WATER })) // 붓는 물줄기
+  stream.visible = false
+  scene.add(dipper, cup, stream)
+  const wellSpot = {
+    angle: WA, vessels, dipper, dipHome, cup, stream,
+    wife: W2(4.35, -1.35), haneul: W2(2.85, 1.3), dodam: W2(2.25, 1.85), look: W2(-3, 0.3), view: W2(3.15, 0.3),
+  }
 
   // 빛: 해 하나와 하늘빛. 그림자는 처음에 한 번만 계산해요.
   scene.add(new THREE.HemisphereLight(0xfffaf0, 0xe6d6c0, 1.5))
@@ -345,5 +407,5 @@ export function buildStage(scene) {
       for (const h of c.hulls) h.visible = c.k > 0.6
     }
   }
-  return { scale, update, gate, scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
+  return { scale, update, gate, well: wellSpot, wifeHome: [-3.3, -1.7], scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
 }

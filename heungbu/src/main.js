@@ -1,4 +1,4 @@
-// 놀이 흐름과 화면. 지금은 맛보기: 첫 화면 → 1번 쌀 무게 재기
+// 놀이 흐름과 화면. 지금은 맛보기: 첫 화면 → 1번 쌀 무게 재기 → 2번 쌀 나눠 주기 → 3번 물 붓기(pour.js)
 import '@fontsource/gothic-a1/korean-700.css'
 import '@fontsource/gothic-a1/korean-800.css'
 import '@fontsource/gothic-a1/latin-700.css'
@@ -14,7 +14,8 @@ import { GradeShader } from './look.js'
 import { buildStage, makeSack, makeDoe } from './stage.js'
 import { makeChars } from './chars.js'
 import { drawDial } from './scale.js'
-import { SUBTITLE, WHO, TITLE_LINES, WEIGH, SHARE, DIALS, fmtG } from './data.js'
+import { makePour } from './pour.js'
+import { SUBTITLE, WHO, TITLE_LINES, WEIGH, SHARE, POUR, DIALS, fmtG } from './data.js'
 
 const $ = (s) => document.querySelector(s)
 // 숫자와 단위 사이에서 줄이 바뀌지 않게 (1 kg 500 g 을 한 덩어리로)
@@ -86,6 +87,7 @@ const VIEWS = {
   title: { t: [0, 0.9, -0.6], r: 17.5, phi: 1.17, th: 0.45, spin: true },
   weigh: { t: [0.5, 0.8, 1.0], r: 6.8, phi: 1.12, th: 0.1 },
   share: { t: [stage.gate.view[0], 0.85, stage.gate.view[1]], r: 7.0, phi: 0.98, th: stage.gate.angle + Math.PI, fit: 1.5 },
+  pour: { t: [stage.well.view[0], 0.6, stage.well.view[1]], r: 6.2, phi: 0.98, th: stage.well.angle + Math.PI, fit: 1.25 },
 }
 let view = null, fly = null
 function flyTo(name, sec = 1.4) {
@@ -127,28 +129,30 @@ const shuffle = (list) => list.map((g) => [Math.random(), g]).sort((x, y) => x[0
 const dotsHtml = (list) => list.map((_, k) => `<i class="${k < S.i || (k === S.i && S.phase === 'done') ? 'on' : k === S.i ? 'now' : ''}"></i>`).join('')
 const head = (no, name, list) => `<header><span class="chip">${no} ${name}</span><span class="dots" aria-label="${list.length}문제 가운데 ${S.i + 1}번째">${dotsHtml(list)}</span></header>`
 
-// 자리 옮기기: 저울과 인물이 마당 ↔ 사립문으로 가요
-const G = stage.gate, NEIGHBORS = ['granny', 'uncle', 'kid']
+// 자리 옮기기: 저울과 인물이 마당 ↔ 사립문 ↔ 우물가로 가요
+const G = stage.gate, W = stage.well, NEIGHBORS = ['granny', 'uncle', 'kid']
+const YARD = { heungbu: [-1.0, 1.7], haneul: [1.75, 2.15], dodam: [2.5, 1.45] }
 let place = 'yard'
 function setPlace(name, jump = false) {
   place = name
   const sg = stage.scale.group
-  const spots = name === 'yard'
-    ? { heungbu: [-1.0, 1.7], haneul: [1.75, 2.15], dodam: [2.5, 1.45] }
-    : { heungbu: G.heungbu, haneul: G.haneul, dodam: G.dodam }
-  const look = name === 'yard' ? [0.6, 9] : G.look
+  const spots = name === 'yard' ? { ...YARD, wife: stage.wifeHome }
+    : name === 'gate' ? { heungbu: G.heungbu, haneul: G.haneul, dodam: G.dodam, wife: stage.wifeHome }
+    : { heungbu: [-0.9, -1.9], haneul: W.haneul, dodam: W.dodam, wife: W.wife } // 우물가: 흥부 아내가 나오고, 흥부는 마루 앞에서 쉬어요
+  const look = name === 'yard' ? [0.6, 9] : name === 'gate' ? G.look : W.look
   if (name === 'yard') { sg.position.set(0.15, 0, 0.95); sg.rotation.y = 0 }
-  else { sg.position.set(G.scale[0], 0, G.scale[1]); sg.rotation.y = G.angle + Math.PI }
+  else { sg.position.set(G.scale[0], 0, G.scale[1]); sg.rotation.y = G.angle + Math.PI } // 우물가에서는 저울을 사립문 옆에 둬요
   for (const k in spots) {
-    if (jump) { chars[k].group.position.set(spots[k][0], 0, spots[k][1]); chars[k].face(...look) }
-    else chars[k].walkTo(...spots[k], ...look)
+    const at = k === 'wife' && name !== 'well' ? [0.5, 6] : look // 부엌 앞에 있을 때는 마당을 봐요
+    if (jump) chars[k].jumpTo(...spots[k], ...at)
+    else chars[k].walkTo(...spots[k], ...at)
   }
 }
 // 이웃 줄 세우기: 차례인 이웃은 저울 앞으로, 받은 이웃은 옆으로
 function lineUp(customer, servedCount, jump = false) {
   NEIGHBORS.forEach((k, n) => {
     const spot = k === customer ? G.customer : n < servedCount ? G.served[n] : G.queue[n]
-    if (jump) { chars[k].group.position.set(spot[0], 0, spot[1]); chars[k].face(...G.look) }
+    if (jump) chars[k].jumpTo(...spot, ...G.look)
     else chars[k].walkTo(...spot, ...G.look)
   })
 }
@@ -166,6 +170,7 @@ function showTitle() {
   needle.target = 0
   stage.scale.setDial('two')
   setPlace('yard', true); lineUp(null, 0, true)
+  pour.reset()
   flyTo('title', 1.6)
   lineNo = 0; timer = 0.6
   panel.innerHTML = `
@@ -231,19 +236,30 @@ function next() {
   }
   if (S.screen === 'share') {
     if (S.i + 1 < SHARE.problems.length) return startShare(S.i + 1)
-    S.screen = 'end'
     lineUp(null, 3)
     say(...SHARE.lines.end)
-    panel.innerHTML = `
-      <div class="titlebox">
-        <p class="kicker">2 ${SHARE.name} 끝!</p>
-        <h2>맛보기는 여기까지예요</h2>
-        <p class="note">다음 화면 「물 붓기」는 준비하고 있어요.</p>
-        <button class="btn big" id="again" type="button">처음으로</button>
-      </div>`
-    $('#again').onclick = showTitle
+    pour.start(0, true)
   }
 }
+// 맛보기가 끝나는 화면 (아직 만들지 않은 다음 화면을 알려 줘요)
+function showEnd(kicker, note) {
+  S.screen = 'end'
+  panel.innerHTML = `
+    <div class="titlebox">
+      <p class="kicker">${kicker}</p>
+      <h2>맛보기는 여기까지예요</h2>
+      <p class="note">${note}</p>
+      <button class="btn big" id="again" type="button">처음으로</button>
+    </div>`
+  $('#again').onclick = showTitle
+}
+
+// ── 3번: 물 붓기 (pour.js) ────────────────────────────────
+const pour = makePour({
+  S, $, panel, say, nb, chars, stage, head, shuffle,
+  arrive() { if (place !== 'well') setPlace('well'); if (view !== 'pour') flyTo('pour', 1.8) },
+  finish() { showEnd(`3 ${POUR.name} 끝!`, '다음 화면 「물 들이 재기」는 준비하고 있어요.') },
+})
 
 function renderWeigh() {
   const p = prob(), n = WEIGH.problems.length
@@ -375,6 +391,7 @@ addEventListener('keydown', (e) => {
   if (S.screen === 'title') startWeigh(0)
   else if (S.screen === 'weigh' && S.phase === 'put') putSack()
   else if (S.phase === 'done' && (S.screen === 'weigh' || S.screen === 'share')) next()
+  else if (S.screen === 'pour') pour.enter()
   else if (S.screen === 'end') showTitle()
 })
 
@@ -416,6 +433,7 @@ function tick() {
   stage.scale.setGrams(needle.v)
   if (needle.v !== before) paintDial()
 
+  pour.update(dt)
   for (const k in chars) chars[k].update(dt, t)
   stage.update(dt, camera, controls.target)
   if (shadowBakes > 0) { renderer.shadowMap.needsUpdate = true; shadowBakes-- }
@@ -432,6 +450,7 @@ applyQuality()
 camera.position.set(8, 9, 14)
 showTitle()
 if (params.get('scene') === 'share') startShare(0) // 주소에 ?scene=share 를 붙이면 2번 화면부터
+if (params.get('scene') === 'pour') { setPlace('well', true); lineUp(null, 3, true); pour.start(+params.get('i') || 0) } // ?scene=pour 는 3번 화면부터
 tick()
 document.fonts.ready.then(() => { stage.scale.setDial('four'); stage.scale.setDial(S.screen === 'weigh' ? prob().dial : 'two'); paintDial(); $('#boot').remove() })
-window.__heungbu = { S, needle, flyTo, chars, quality: () => (qLow ? 'low' : 'high'), camera, controls }
+window.__heungbu = { S, needle, flyTo, chars, pour, quality: () => (qLow ? 'low' : 'high'), camera, controls }

@@ -74,7 +74,30 @@ html, body { height: 100%; overflow: hidden; background: var(--paper); color: va
 .sum .res { display: contents; color: var(--red); }
 .act { display: flex; flex-direction: column; gap: 0.5rem; }
 .answer { text-align: center; font-weight: 800; font-size: 1.7rem; color: var(--red); }
+/* 3번 화면: 그릇을 갈라 본 그림과 부은 횟수 */
+.pic { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; align-items: stretch; justify-content: center; gap: 0.7rem; }
+.fig { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.fig .v { position: relative; flex: 1 1 0; min-height: 0; width: 100%; }
+.fig .v svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.water { fill: #6db7e8; transform-box: fill-box; transform-origin: 50% 100%; transition: transform 0.5s ease-out; }
+.cap { text-align: center; font-size: 0.95rem; font-weight: 800; white-space: nowrap; }
+.cap b { color: var(--blue); }
+.side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.3rem; }
+.tally { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 0.2rem; min-height: 1.3rem; counter-reset: n; }
+.tally i { position: relative; width: 1.75rem; height: 1.3rem; counter-increment: n; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 24'><path d='M2 4h30a15 17 0 0 1-30 0z' fill='%23f6e5a6' stroke='%233a2a1c' stroke-width='2.4' stroke-linejoin='round'/><path d='M5.5 6.4h23' stroke='%235aa9dc' stroke-width='3' stroke-linecap='round'/></svg>") center / contain no-repeat; }
+.tally i.cup { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 24'><path d='M13 19h8v3.5h-8z' fill='%23ffffff' stroke='%233a2a1c' stroke-width='2.4' stroke-linejoin='round'/><path d='M3 4h28a14 16 0 0 1-28 0z' fill='%23ffffff' stroke='%233a2a1c' stroke-width='2.4' stroke-linejoin='round'/><path d='M6.5 6.4h21' stroke='%235aa9dc' stroke-width='3' stroke-linecap='round'/></svg>"); }
+.tally i.new { animation: drop 0.35s ease-out; }
+@keyframes drop { from { transform: translateY(-0.9rem) scale(0.6); opacity: 0; } }
+.tally.num i::after { content: counter(n); position: absolute; inset: 0.25rem 0 0; text-align: center; font-size: 0.72rem; line-height: 1; font-weight: 800; } /* 도움말: 하나씩 번호를 붙여요 */
+.tally.sm { gap: 0.2rem 0.12rem; min-height: 0; }
+.tally.sm i { width: 1.1rem; height: 0.82rem; }
+.tally.sm i.cup { width: 0.9rem; height: 0.68rem; }
+.tally.six { display: grid; grid-template-columns: repeat(6, auto); }
+.answer.line { font-size: 1.15rem; word-break: keep-all; }
+@media (orientation: landscape) and (min-height: 500px) { .pic:not(.two) { flex-direction: column; } .pic:not(.two) .side { flex: 0 0 auto; }
+  .pic:not(.two) .tally:not(.sm) i { width: 2.2rem; height: 1.64rem; } .pic:not(.two) .tally.num:not(.sm) i::after { font-size: 0.9rem; inset: 0.32rem 0 0; } }
 @media (orientation: landscape) and (min-height: 500px) { .calc { flex-direction: column; } .calc .dialwrap { width: 100%; height: auto; } }
 @media (orientation: landscape) { .quiz { gap: 0.9rem; } .titlebox h1 { font-size: 3rem; } }
+@media (orientation: landscape) and (max-height: 499px) { .quiz:has(.pic) { gap: 0.45rem; } .quiz:has(.pic) .hint { font-size: 0.92rem; } } /* 낮은 화면(휴대폰 가로)에서 그릇 그림 자리를 남겨요 */
 
 #boot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--paper); font-weight: 800; font-size: 1.3rem; z-index: 9; }
