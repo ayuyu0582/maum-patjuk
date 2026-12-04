@@ -6,8 +6,9 @@ const INK = '#3a2a1c', BLUE = '#2f6fb7', GLASS = '#f3fafc', WATER = '#6db7e8'
 
 // 물통 전체 그림 (가로 70, 세로 150 칸): 0 mL 는 y=140, 가득(5 L)은 y=30
 const TY0 = 140, TY1 = 30
-const ty = (ml) => TY0 - ((TY0 - TY1) * ml) / TANK.max
-function tankSvg(ml, win) {
+export const ty = (ml) => TY0 - ((TY0 - TY1) * ml) / TANK.max
+// extra = 물 위에 덧그릴 그림 (5번 화면에서 더 받은 물·덜어 낸 물을 표시해요)
+export function tankSvg(ml, win, extra = '') {
   let ticks = '', labels = ''
   for (let v = TANK.minor; v <= TANK.max; v += TANK.minor) { // 0 은 통 바닥이라 눈금을 긋지 않아요
     const big = v % TANK.major === 0, mid = v % TANK.mid === 0, y = ty(v).toFixed(1)
@@ -19,6 +20,7 @@ function tankSvg(ml, win) {
     <clipPath id="clip-tank"><rect x="8" y="12" width="38" height="128" rx="5"/></clipPath>
     <rect x="8" y="12" width="38" height="128" rx="5" fill="${GLASS}"/>
     <g clip-path="url(#clip-tank)"><rect class="water slow" id="water-tank" x="8" y="${TY1}" width="38" height="${TY0 - TY1}" style="transform:scaleY(${ml / TANK.max})"/></g>
+    <g clip-path="url(#clip-tank)">${extra}</g>
     <g fill="none" stroke="${INK}" stroke-linecap="round">${ticks}</g>${labels}
     <rect x="8" y="12" width="38" height="128" rx="5" fill="none" stroke="${INK}" stroke-width="3"/>${box}
   </svg>`
@@ -53,7 +55,7 @@ function zoomSvg(ml, [lo, hi], count) {
     <rect x="3" y="3" width="104" height="144" rx="8" fill="none" stroke="${BLUE}" stroke-width="2.6" stroke-dasharray="7 4"/>
   </svg>`
 }
-const fig = (svg, cap, cls = '') => `<div class="fig ${cls}"><div class="v">${svg}</div><p class="cap">${cap}</p></div>`
+export const fig = (svg, cap, cls = '') => `<div class="fig ${cls}"><div class="v">${svg}</div><p class="cap">${cap}</p></div>`
 
 export function makeMeasure({ S, $, panel, say, nb, chars, stage, head, shuffle, arrive, finish, dipTo }) {
   const tank = stage.well.tank
@@ -76,6 +78,7 @@ export function makeMeasure({ S, $, panel, say, nb, chars, stage, head, shuffle,
     S.phase = p.type === 'read' ? 'put' : 'read'
     S.opts = p.type === 'read' ? shuffle([p.ml, ...p.wrong]) : shuffle(p.opts.map((_, k) => k))
     stage.well.cup.visible = false
+    stage.well.placeTank()
     if (!tank.group.visible) { tank.show(); lv.pop = 0 } // 물통이 쏙 나타나요
     lv.wait = 0
     if (p.type === 'read') lv.target = 0 // 새로 받을 물을 위해 비워요
@@ -147,6 +150,7 @@ export function makeMeasure({ S, $, panel, say, nb, chars, stage, head, shuffle,
   }
 
   function update(dt) {
+    if (S.screen !== 'measure') return // 다른 화면에서는 물통을 그 화면이 맡아요
     if (lv.pop < 1) { // 나타날 때 살짝 커졌다가 제 크기로
       lv.pop = Math.min(1, lv.pop + dt / 0.45)
       const k = lv.pop, s = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2)

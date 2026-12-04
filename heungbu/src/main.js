@@ -1,4 +1,4 @@
-// 놀이 흐름과 화면. 지금은 맛보기: 첫 화면 → 1번 쌀 무게 재기 → 2번 쌀 나눠 주기 → 3번 물 붓기(pour.js) → 4번 물 들이 재기(measure.js)
+// 놀이 흐름과 화면. 지금은 맛보기: 첫 화면 → 1번 쌀 무게 재기 → 2번 쌀 나눠 주기 → 3번 물 붓기(pour.js) → 4번 물 들이 재기(measure.js) → 5번 국 끓이기(cook.js)
 import '@fontsource/gothic-a1/korean-700.css'
 import '@fontsource/gothic-a1/korean-800.css'
 import '@fontsource/gothic-a1/latin-700.css'
@@ -16,11 +16,14 @@ import { makeChars } from './chars.js'
 import { drawDial } from './scale.js'
 import { makePour } from './pour.js'
 import { makeMeasure } from './measure.js'
-import { SUBTITLE, WHO, TITLE_LINES, WEIGH, SHARE, MEASURE, DIALS, fmtG } from './data.js'
+import { makeCook } from './cook.js'
+import { SUBTITLE, WHO, TITLE_LINES, WEIGH, SHARE, COOK, DIALS, fmtG } from './data.js'
 
 const $ = (s) => document.querySelector(s)
 // 숫자와 단위 사이에서 줄이 바뀌지 않게 (1 kg 500 g 을 한 덩어리로)
+// \uc218\uc640 \ub2e8\uc704, \ub2e8\uc704 \ub4a4\uc758 \ud55c \uae00\uc790 \ud1a0\uc528(\ub97c\u00b7\uac00\u00b7\ub294\u2026)\uac00 \uc904 \ub05d\uc5d0\uc11c \ub5a8\uc5b4\uc9c0\uc9c0 \uc54a\uac8c \ubd99\uc5ec\uc694
 const nb = (t) => t.replace(/(\d) (kg|g|mL|L)(?![a-zA-Z])/g, '$1\u00a0$2').replace(/(kg|L) (\d)/g, '$1\u00a0$2')
+  .replace(/(kg|g|mL|L) (\uc744|\ub97c|\uc774|\uac00|\uc740|\ub294|\uc758|\ub85c|\uc640|\uacfc|\ub3c4)(?![\uac00-\ud7a3])/g, '$1\u00a0$2')
 const stageEl = $('#stage'), panel = $('#panel'), sayEl = $('#say'), canvas = $('#gl')
 const params = new URLSearchParams(location.search)
 
@@ -89,7 +92,8 @@ const VIEWS = {
   weigh: { t: [0.5, 0.8, 1.0], r: 6.8, phi: 1.12, th: 0.1 },
   share: { t: [stage.gate.view[0], 0.85, stage.gate.view[1]], r: 7.0, phi: 0.98, th: stage.gate.angle + Math.PI, fit: 1.5 },
   pour: { t: [stage.well.view[0], 0.6, stage.well.view[1]], r: 6.2, phi: 0.98, th: stage.well.angle + Math.PI, fit: 1.25 },
-  measure: { t: [stage.well.view2[0], 0.6, stage.well.view2[1]], r: 5.0, phi: 1.0, th: stage.well.angle + Math.PI - 0.2, fit: 1.25 }, // 물통이 잘 보이게 조금 돌아서 가까이
+  measure: { t: [stage.well.view2[0], 0.6, stage.well.view2[1]], r: 6.25, phi: 1.0, th: stage.well.angle + Math.PI - 0.2, fit: 1.0 }, // 물통이 잘 보이게 조금 돌아서 가까이. 가로 화면에서도 앞에 선 인물이 잘리지 않게 fit 을 낮춰요
+  cook: { t: [stage.kitchen.view[0], 0.6, stage.kitchen.view[1]], r: 6.25, phi: 1.0, th: Math.PI / 2, fit: 1.0 },
 }
 let view = null, fly = null
 function flyTo(name, sec = 1.4) {
@@ -112,6 +116,16 @@ function stepFly(dt) {
   if (fly.t >= 1) { fly = null; controls.enabled = true; controls.autoRotate = !!VIEWS[view].spin }
 }
 canvas.addEventListener('pointerdown', () => { controls.autoRotate = false })
+// 먼 자리로 옮길 때: 무대를 잠깐 가렸다가 바뀐 장면을 보여 줘요 (걸어가면 마당 물건을 뚫고 지나가서요)
+const veil = document.createElement('div')
+veil.id = 'veil'
+stageEl.insertBefore(veil, sayEl)
+let cutTimer = 0
+function cutTo(fn) {
+  clearTimeout(cutTimer)
+  veil.classList.add('on')
+  cutTimer = setTimeout(() => { fn(); veil.classList.remove('on') }, 300)
+}
 
 // ── 대사: 말풍선 없이 굵은 글자에 보색 테두리 ──────────────
 function say(who, text) {
@@ -132,7 +146,7 @@ const dotsHtml = (list) => list.map((_, k) => `<i class="${k < S.i || (k === S.i
 const head = (no, name, list) => `<header><span class="chip">${no} ${name}</span><span class="dots" aria-label="${list.length}문제 가운데 ${S.i + 1}번째">${dotsHtml(list)}</span></header>`
 
 // 자리 옮기기: 저울과 인물이 마당 ↔ 사립문 ↔ 우물가로 가요
-const G = stage.gate, W = stage.well, NEIGHBORS = ['granny', 'uncle', 'kid']
+const G = stage.gate, W = stage.well, Kt = stage.kitchen, NEIGHBORS = ['granny', 'uncle', 'kid']
 const YARD = { heungbu: [-1.0, 1.7], haneul: [1.75, 2.15], dodam: [2.5, 1.45] }
 let place = 'yard'
 function setPlace(name, jump = false) {
@@ -141,8 +155,9 @@ function setPlace(name, jump = false) {
   const spots = name === 'yard' ? { ...YARD, wife: stage.wifeHome }
     : name === 'gate' ? { heungbu: G.heungbu, haneul: G.haneul, dodam: G.dodam, wife: stage.wifeHome }
     : name === 'tank' ? { heungbu: [-0.9, -1.9], ...W.tankSpots } // 우물가, 눈금 물통 둘레
+    : name === 'kitchen' ? { heungbu: Kt.heungbu, haneul: Kt.haneul, dodam: Kt.dodam, wife: Kt.wife } // 부엌: 흥부는 마루 쪽에서 쉬어요
     : { heungbu: [-0.9, -1.9], haneul: W.haneul, dodam: W.dodam, wife: W.wife } // 우물가: 흥부 아내가 나오고, 흥부는 마루 앞에서 쉬어요
-  const look = name === 'yard' ? [0.6, 9] : name === 'gate' ? G.look : W.look
+  const look = name === 'yard' ? [0.6, 9] : name === 'gate' ? G.look : name === 'kitchen' ? Kt.look : W.look
   if (name === 'yard') { sg.position.set(0.15, 0, 0.95); sg.rotation.y = 0 }
   else { sg.position.set(G.scale[0], 0, G.scale[1]); sg.rotation.y = G.angle + Math.PI } // 우물가에서는 저울을 사립문 옆에 둬요
   for (const k in spots) {
@@ -173,7 +188,8 @@ function showTitle() {
   needle.target = 0
   stage.scale.setDial('two')
   setPlace('yard', true); lineUp(null, 0, true)
-  pour.reset(); measure.reset()
+  clearTimeout(cutTimer); veil.classList.remove('on')
+  pour.reset(); measure.reset(); cook.reset()
   flyTo('title', 1.6)
   lineNo = 0; timer = 0.6
   panel.innerHTML = `
@@ -268,7 +284,17 @@ const pour = makePour({
 const measure = makeMeasure({
   S, $, panel, say, nb, chars, stage, head, shuffle, dipTo: pour.dipTo,
   arrive() { if (place !== 'tank') setPlace('tank'); if (view !== 'measure') flyTo('measure', 1.6) },
-  finish() { showEnd(`4 ${MEASURE.name} 끝!`, '다음 화면 「국 끓이기」는 준비하고 있어요.') },
+  finish() { cook.start(0, true) },
+})
+
+// ── 5번: 국 끓이기 (cook.js) ──────────────────────────────
+const cook = makeCook({
+  S, $, panel, say, nb, chars, stage, head, shuffle, sumHtml,
+  arrive(setup) { // 부엌은 멀어서 장면을 바꿔 가요
+    if (place === 'kitchen') return setup(false)
+    cutTo(() => { setPlace('kitchen', true); flyTo('cook', 0.01); setup(true) })
+  },
+  finish() { showEnd(`5 ${COOK.name} 끝!`, '다음 화면 「끓는 동안 어림하기」는 준비하고 있어요.') },
 })
 
 function renderWeigh() {
@@ -338,11 +364,12 @@ function give() {
 }
 
 // 세로셈: kg 은 kg 끼리, g 은 g 끼리
-function sumHtml(p, done) {
-  const cell = (g) => { const kg = Math.floor(g / 1000), r = g % 1000; return `<span class="n">${kg || ''}</span><span class="u">${kg ? 'kg' : ''}</span><span class="n">${r || (kg ? '' : 0)}</span><span class="u">${r || !kg ? 'g' : ''}</span>` }
+// 5번 화면에서는 단위를 ['L', 'mL'] 로 바꿔 같은 틀을 써요
+function sumHtml(p, done, [U, u] = ['kg', 'g'], fmt = fmtG) {
+  const cell = (g) => { const kg = Math.floor(g / 1000), r = g % 1000; return `<span class="n">${kg || ''}</span><span class="u">${kg ? U : ''}</span><span class="n">${r || (kg ? '' : 0)}</span><span class="u">${r || !kg ? u : ''}</span>` }
   const res = p.op === '+' ? p.a + p.b : p.a - p.b
-  const blank = `<span class="n box kg"></span><span class="u">kg</span><span class="n box"></span><span class="u">g</span>`
-  return `<div class="sum" role="img" aria-label="${fmtG(p.a)} ${p.op === '+' ? '더하기' : '빼기'} ${fmtG(p.b)}">
+  const blank = `<span class="n box kg"></span><span class="u">${U}</span><span class="n box"></span><span class="u">${u}</span>`
+  return `<div class="sum" role="img" aria-label="${fmt(p.a)} ${p.op === '+' ? '더하기' : '빼기'} ${fmt(p.b)}">
     <span class="op"></span>${cell(p.a)}
     <span class="op">${p.op === '+' ? '+' : '−'}</span>${cell(p.b)}
     <span class="bar"></span>
@@ -403,6 +430,7 @@ addEventListener('keydown', (e) => {
   else if (S.phase === 'done' && (S.screen === 'weigh' || S.screen === 'share')) next()
   else if (S.screen === 'pour') pour.enter()
   else if (S.screen === 'measure') measure.enter()
+  else if (S.screen === 'cook') cook.enter()
   else if (S.screen === 'end') showTitle()
 })
 
@@ -444,9 +472,9 @@ function tick() {
   stage.scale.setGrams(needle.v)
   if (needle.v !== before) paintDial()
 
-  pour.update(dt); measure.update(dt)
+  pour.update(dt); measure.update(dt); cook.update(dt)
   for (const k in chars) chars[k].update(dt, t)
-  stage.update(dt, camera, controls.target)
+  if (stage.update(dt, camera, controls.target)) shadowBakes = Math.max(shadowBakes, 1) // 지붕·큰 박을 걷으면 그 그림자도 지워요
   if (shadowBakes > 0) { renderer.shadowMap.needsUpdate = true; shadowBakes-- }
   if (qLow) renderer.render(scene, camera); else composer.render(dt)
 
@@ -463,6 +491,7 @@ showTitle()
 if (params.get('scene') === 'share') startShare(0) // 주소에 ?scene=share 를 붙이면 2번 화면부터
 if (params.get('scene') === 'pour') { setPlace('well', true); lineUp(null, 3, true); pour.start(+params.get('i') || 0) } // ?scene=pour 는 3번 화면부터
 if (params.get('scene') === 'measure') { setPlace('tank', true); lineUp(null, 3, true); pour.setLevels(1, 1); measure.start(+params.get('i') || 0) } // ?scene=measure 는 4번 화면부터
+if (params.get('scene') === 'cook') { lineUp(null, 3, true); pour.setLevels(1, 1); cook.start(+params.get('i') || 0) } // ?scene=cook 은 5번 화면부터
 tick()
 document.fonts.ready.then(() => { stage.scale.setDial('four'); stage.scale.setDial(S.screen === 'weigh' ? prob().dial : 'two'); paintDial(); $('#boot').remove() })
-window.__heungbu = { S, needle, flyTo, chars, pour, measure, quality: () => (qLow ? 'low' : 'high'), camera, controls }
+window.__heungbu = { S, needle, flyTo, chars, pour, measure, cook, quality: () => (qLow ? 'low' : 'high'), camera, controls }

@@ -64,24 +64,27 @@ function house(cut) {
 
 function kitchen(cut) {
   const g = new THREE.Group()
-  for (const x of [-1.0, 1.0]) for (const z of [-0.8, 0.8]) g.add(at(box(0.15, 1.5, 0.15, WOOD), x, 0.75, z))
+  const top = new THREE.Group() // 지붕과 마당 쪽 기둥: 카메라를 가리면 함께 걷혀요
+  for (const x of [-1.0, 1.0]) { g.add(at(box(0.15, 1.5, 0.15, WOOD), x, 0.75, -0.8)); top.add(at(box(0.15, 1.5, 0.15, WOOD), x, 0.75, 0.8)) }
   g.add(at(box(1.5, 0.5, 0.85, 0xd9b98c), 0, 0.25, -0.2))
   g.add(at(box(0.36, 0.26, 0.05, 0x3a2a1c, { line: 0 }), 0, 0.2, 0.235))
   const fire = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff8a2a }))
   fire.scale.set(1, 1.2, 0.5); g.add(at(fire, 0, 0.17, 0.25))
-  const pot = sph(0.42, 0x3b3b40); pot.scale.y = 0.55
-  g.add(at(pot, 0, 0.56, -0.2))
-  g.add(at(cyl(0.36, 0.4, 0.06, 0x2c2c30, 20), 0, 0.76, -0.2))
-  g.add(at(cyl(0.05, 0.05, 0.08, 0x2c2c30, 8), 0, 0.83, -0.2))
+  // 가마솥: 부뚜막에 반쯤 묻혀 있어요. 5번 화면에서 뚜껑을 열고 물을 부어요.
+  const pot = makeVessel('pot')
+  pot.group.scale.setScalar(0.85)
+  g.add(at(pot.group, 0, 0.36, -0.2))
+  const lid = new THREE.Group()
+  lid.add(cyl(0.36, 0.4, 0.06, 0x2c2c30, 20), at(cyl(0.05, 0.05, 0.08, 0x2c2c30, 8), 0, 0.07, 0))
+  g.add(at(lid, 0, 0.75, -0.2))
+  g.userData = { pot, lid, potTop: 0.36 + pot.top * 0.85 }
   for (let i = 0; i < 5; i++) { // 장작
     const w = cyl(0.07, 0.07, 0.6, 0xa87a52, 8, { line: 0.012 }); w.rotation.x = Math.PI / 2
     g.add(at(w, 1.35 + (i % 3) * 0.15 - (i > 2 ? -0.07 : 0), 0.07 + (i > 2 ? 0.13 : 0), 0.3))
   }
-  // 눈금 있는 물통 (5번 화면에서 써요)
-  g.add(at(cyl(0.2, 0.18, 0.42, 0xc9dfe6, 14), -0.55, 0.71, 0.05))
-  const roof = at(thatch(1.75, 0.75, 1.45), 0, 1.5, 0)
-  g.add(roof)
-  cut.push({ group: roof, of: g })
+  top.add(at(thatch(1.75, 0.75, 1.45), 0, 1.5, 0))
+  g.add(top)
+  cut.push({ group: top, of: g })
   return g
 }
 
@@ -380,7 +383,7 @@ export function buildStage(scene) {
 
   const add = (o, x, z, ry = 0) => { o.position.set(x, 0, z); o.rotation.y = ry; scene.add(o); return o }
   add(house(cut), 0, -4.35)
-  add(kitchen(cut), -4.6, -0.4, Math.PI / 2)
+  const cook = add(kitchen(cut), -4.6, -0.4, Math.PI / 2)
   add(tree(cut), 4.9, -2.9)
   add(jars(), 3.35, -4.3, -0.35)
   const GATE = 0.62
@@ -395,6 +398,7 @@ export function buildStage(scene) {
   const a2 = shell(); a2.position.set(-0.95, 0.5, -0.5); a2.rotation.set(1.9, 0, 0.5)
   gourd.add(a1, fill, a2, at(rice(0.5, 0.28), 0.75, 0.04, 0.3), at(rice(0.3, 0.3), 0.4, 0.04, 0.7))
   add(gourd, -1.75, 0.25)
+  cut.push({ group: gourd, of: gourd, manual: true }) // 부엌을 볼 때만 걷어요 (5번 화면)
   const pile = new THREE.Group()
   for (const [x, z, s, r] of [[0, 0, 1, 0.2], [0.55, -0.25, 0.9, -0.4], [0.3, 0.15, 0.8, 1]]) {
     const s1 = makeSack(); s1.scale.setScalar(s); s1.rotation.y = r
@@ -432,12 +436,41 @@ export function buildStage(scene) {
   stream.visible = false
   scene.add(dipper, cup, stream)
   const tank = makeTank() // 눈금 물통: 물동이 앞, 아이들 곁 (마당 쌀자루에 가리지 않는 자리)
-  add(tank.group, ...W2(2.3, 1.0), WA - 0.3) // 눈금 글자가 카메라 쪽을 보게 조금 돌려요
+  const putTank = (xz, ry) => { tank.group.position.set(xz[0], 0, xz[1]); tank.group.rotation.y = ry }
+  scene.add(tank.group)
   tank.group.visible = false
   const wellSpot = {
     angle: WA, vessels, dipper, dipHome, cup, stream, tank, view2: W2(2.85, 0.55),
+    placeTank: () => putTank(W2(2.3, 1.0), WA - 0.3), // 눈금 글자가 카메라 쪽을 보게 조금 돌려요
     tankSpots: { haneul: W2(3.05, 1.25), dodam: W2(2.1, 1.7), wife: W2(4.05, -0.85) }, // 4번 화면: 물통 둘레로 모여요
     wife: W2(4.35, -1.35), haneul: W2(2.85, 1.3), dodam: W2(2.25, 1.85), look: W2(-3, 0.3), view: W2(3.15, 0.3),
+  }
+  wellSpot.placeTank()
+
+  // 부엌 자리: 부뚜막 앞에 물독과 눈금 물통을 놓고, 바가지로 물을 옮겨요
+  // K(x, z): 마당에서 부엌을 볼 때 오른쪽으로 x, 마당 쪽(앞)으로 z 만큼 간 자리 (부엌 그룹을 90도 돌려 놓았어요)
+  const K = (x, z) => [cook.position.x + z, cook.position.z - x]
+  const kJar = makeVessel('jar') // 부엌 물독
+  add(kJar.group, ...K(-0.5, 1.05))
+  kJar.setLevel(1)
+  const kDipHome = new THREE.Vector3(K(-0.5, 1.05)[0], 0.56, K(-0.5, 1.05)[1])
+  const kDipper = makeBowl(0.19, 0xf0dc9a)
+  kDipper.position.copy(kDipHome); kDipper.userData.water.visible = false
+  const kStream = stream.clone(); kStream.visible = false
+  const steam = [] // 솥에서 오르는 김
+  for (let i = 0; i < 5; i++) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }))
+    puff.visible = false
+    steam.push(puff)
+  }
+  scene.add(kDipper, kStream, ...steam)
+  const potAt = K(0, -0.2)
+  const kitchenSpot = {
+    pot: cook.userData.pot, lid: cook.userData.lid, potPos: new THREE.Vector3(potAt[0], 0, potAt[1]), potTop: cook.userData.potTop,
+    jar: kJar, dipper: kDipper, dipHome: kDipHome, stream: kStream, steam, tank,
+    placeTank: () => putTank(K(0.45, 0.95), -1.65),
+    wife: K(-0.5, -1.05), haneul: K(1.5, 1.1), dodam: K(-1.2, 1.5), heungbu: [2.6, -2.4], look: [3, -0.6], view: K(0.1, 0.5), // 흥부 아내는 부뚜막 뒤에서 국을 봐요
+    openRoof: (on) => { roofCut.force = gourdCut.force = on }, // 5번 화면에서는 지붕과 앞을 가리는 큰 박을 걷어 솥이 보이게 해요
   }
 
   // 빛: 해 하나와 하늘빛. 그림자는 처음에 한 번만 계산해요.
@@ -454,21 +487,27 @@ export function buildStage(scene) {
   const cuts = cut.map(({ group, of }) => {
     const mats = new Set(), hulls = []
     group.traverse((m) => { if (!m.isMesh) return; if (m.userData.hull) hulls.push(m); else mats.add(m.material) })
-    return { pos: of.position, mats: [...mats], hulls, k: 1 }
+    return { group, pos: of.position, mats: [...mats], hulls, k: 1, force: false }
   })
+  cuts.forEach((c, i) => { c.manual = !!cut[i].manual })
+  const roofCut = cuts[cut.findIndex((c) => c.of === cook)], gourdCut = cuts[cut.findIndex((c) => c.of === gourd)]
   const v = new THREE.Vector3()
+  // 걷어 낸 것이 아예 안 보이게 되거나 다시 나타나면 true 를 돌려줘요 (그림자를 다시 계산하라는 뜻)
   function update(dt, camera, target) {
+    let changed = false
     for (const c of cuts) {
       v.copy(camera.position).sub(target); v.y = 0
       const dist = v.length(); v.normalize()
       const ox = c.pos.x - target.x, oz = c.pos.z - target.z
       const along = ox * v.x + oz * v.z, side = Math.abs(ox * v.z - oz * v.x)
-      const hide = along > 1.2 && along < dist && side < 3.2
-      c.k += ((hide ? 0.12 : 1) - c.k) * Math.min(1, dt * 6)
+      const hide = c.force || (!c.manual && along > 1.2 && along < dist && side < 3.2)
+      c.k += ((hide ? (c.force ? 0 : 0.12) : 1) - c.k) * Math.min(1, dt * 6) // 일부러 걷을 때는 아예 안 보이게
+      if (c.group.visible !== c.k > 0.02) { c.group.visible = c.k > 0.02; changed = true }
       const solid = c.k > 0.97
       for (const m of c.mats) { m.transparent = !solid; m.opacity = solid ? 1 : c.k; m.depthWrite = solid }
       for (const h of c.hulls) h.visible = c.k > 0.6
     }
+    return changed
   }
-  return { scale, update, gate, well: wellSpot, wifeHome: [-3.3, -1.7], scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
+  return { scale, update, gate, well: wellSpot, kitchen: kitchenSpot, wifeHome: [-3.3, -1.7], scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
 }

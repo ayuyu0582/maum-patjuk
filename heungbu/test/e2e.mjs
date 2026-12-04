@@ -1,5 +1,5 @@
 // 자동 점검: node heungbu/test/e2e.mjs [가로] [세로] [사진 폴더] [화질 high|low|auto]
-// 첫 화면부터 맛보기 끝(4번 화면)까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
+// 첫 화면부터 맛보기 끝(5번 화면)까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
 import { chromium } from 'playwright'
 const [w = '390', h = '844', shots = '', q = 'high'] = process.argv.slice(2)
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] })
@@ -174,12 +174,38 @@ check(await nextOk() && await inPanel('.answer, .fig svg'), '정답 글이나 �
 await settle(700); await shot('4-unit-done')
 await page.click('#next', T)
 
+// 5번 화면: 국 끓이기 (부엌으로 장면이 바뀌어요)
+const cooks = [['4 L 700 mL', 4700, '4 L 600 mL'], ['3 L 400 mL', 3400, '6 L'], ['3 L 300 mL', 3300, '2 L 300 mL'], ['1 L 700 mL', 1700, '2 L 300 mL']]
+for (let i = 0; i < cooks.length; i++) {
+  const [text, ml, wrong] = cooks[i]
+  await page.waitForFunction((k) => window.__heungbu.S.screen === 'cook' && window.__heungbu.S.i === k && !!document.querySelector('.opt'), i, T)
+  await settle(i ? 1500 : 5000)
+  if (i === 0) { await shot('5-add'); check((await who()) === '흥부 아내', '5번 화면에서 흥부 아내의 부탁이 나오지 않았어요') }
+  check(await inPanel('.sum, .fig svg, .opt, .ask, .cap'), `물통 그림이나 세로셈이 문제 칸 밖이에요 (국 ${i + 1})`)
+  await page.locator('.opt', { hasText: new RegExp(`^${wrong}$`) }).click(T)
+  check((await page.locator('.hint').count()) === 1 && (await page.locator('.opt:disabled').count()) === 1 && (await who()) === '도담', `틀렸을 때 도움말이 없어요 (국 ${i + 1})`)
+  check(await inPanel('.sum, .fig svg, .opt, .hint, .ask, .cap'), `도움말이 나오면 그림이나 글이 문제 칸 밖이에요 (국 ${i + 1})`)
+  if (i === 2) { await settle(600); await shot('5-carry-hint') }
+  await page.locator('.opt', { hasText: new RegExp(`^${text}$`) }).click(T)
+  await page.waitForSelector('#next', T)
+  check((await page.locator('.sum .res').textContent()).replace(/\s+/g, '') === text.replace(/\s+/g, ''), `세로셈 답이 달라요 (국 ${i + 1})`)
+  await page.waitForFunction((v) => window.__heungbu.cook.level() === v, ml, T).catch(() => errs.push(`CHECK 무대 물통의 물이 ${ml} mL 가 아니에요 (국 ${i + 1})`))
+  if (i === 0) { await settle(600); await shot('5-add-done') }
+  if (i === 1) { await settle(1800); await shot('5-pot'); check(await page.evaluate(() => window.__heungbu.cook.potLevel() > 0.3), '솥에 물이 차지 않았어요') }
+  if (i === 3) { await settle(1800); await shot('5-borrow-done') }
+  check(await nextOk() && await inPanel('.sum, .fig svg, .cap'), `그림이나 다음 단추가 화면 밖이에요 (국 ${i + 1})`)
+  await page.click('#next', T)
+}
+
 await page.waitForSelector('#again', T)
 await settle(800)
 await shot('9-end')
-check((await page.locator('.kicker').textContent()).includes('4 물 들이 재기'), '끝 화면 글이 달라요')
+check((await page.locator('.kicker').textContent()).includes('5 국 끓이기'), '끝 화면 글이 달라요')
 await page.click('#again', T)
 await page.waitForSelector('#start', T)
+await settle(3000) // 첫 화면으로 돌아오면 부엌 지붕과 큰 박이 다시 보여야 해요
+await shot('9-title-again')
+check(await page.evaluate(() => window.__heungbu.cook.level() === 0 && window.__heungbu.cook.potLevel() === 0), '처음으로 돌아가도 물통이나 솥이 비워지지 않았어요')
 console.log(JSON.stringify({ size: `${w}x${h}`, quality: await page.evaluate(() => window.__heungbu.quality()), errors: errs }, null, 1))
 await b.close()
 process.exit(errs.length ? 1 : 0)

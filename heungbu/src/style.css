@@ -58,7 +58,7 @@ html, body { height: 100%; overflow: hidden; background: var(--paper); color: va
 .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .opt { white-space: nowrap; padding: 0.4rem 0.3rem; }
 .count { text-align: center; font-size: 1.05rem; color: var(--blue); font-weight: 800; }
-.hint { text-align: center; font-size: 1rem; color: var(--red); font-weight: 800; word-break: keep-all; }
+.hint { text-align: center; font-size: 1rem; color: var(--red); font-weight: 800; word-break: keep-all; white-space: pre-line; }
 .half { white-space: nowrap; padding: 0.4rem 0.3rem; }
 .half.plus { background: #dff0c8; }
 .calc { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 0.8rem; }
@@ -100,10 +100,17 @@ html, body { height: 100%; overflow: hidden; background: var(--paper); color: va
 .tk text { font-size: 9px; font-weight: 800; fill: var(--ink); }
 .tk text.big { font-size: 16px; }
 .tk text.n { font-size: 12px; }
+/* 5번 화면: 물통 그림과 세로셈. 더 받은 물은 옅은 파랑 */
+.calc .fig { align-self: stretch; }
+.calc .cap { white-space: normal; word-break: keep-all; }
+.water.band { fill: #a9d9f6; }
+/* 먼 자리로 장면을 바꿀 때 무대를 잠깐 가려요 */
+#veil { position: absolute; inset: 0; background: var(--paper); opacity: 0; pointer-events: none; transition: opacity 0.28s; }
+#veil.on { opacity: 1; }
 @media (orientation: landscape) and (min-height: 500px) { .pic:not(.two) { flex-direction: column; } .pic:not(.two) .side { flex: 0 0 auto; }
   .pic:not(.two) .tally:not(.sm) i { width: 2.2rem; height: 1.64rem; } .pic:not(.two) .tally.num:not(.sm) i::after { font-size: 0.9rem; inset: 0.32rem 0 0; } }
 @media (orientation: landscape) and (min-height: 500px) { .calc { flex-direction: column; } .calc .dialwrap { width: 100%; height: auto; } }
 @media (orientation: landscape) { .quiz { gap: 0.9rem; } .titlebox h1 { font-size: 3rem; } }
-@media (orientation: landscape) and (max-height: 499px) { .quiz:has(.pic) { gap: 0.45rem; } .quiz:has(.pic) .hint { font-size: 0.92rem; } } /* 낮은 화면(휴대폰 가로)에서 그릇 그림 자리를 남겨요 */
+@media (orientation: landscape) and (max-height: 499px) { .quiz:has(.pic), .quiz:has(.calc .fig) { gap: 0.45rem; } .quiz:has(.pic) .hint, .quiz:has(.calc .fig) .hint { font-size: 0.92rem; } } /* 낮은 화면(휴대폰 가로)에서 그릇 그림 자리를 남겨요 */
 
 #boot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--paper); font-weight: 800; font-size: 1.3rem; z-index: 9; }
