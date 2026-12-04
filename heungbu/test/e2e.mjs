@@ -1,5 +1,5 @@
 // 자동 점검: node heungbu/test/e2e.mjs [가로] [세로] [사진 폴더] [화질 high|low|auto]
-// 첫 화면부터 맛보기 끝(5번 화면)까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
+// 첫 화면부터 맛보기 끝(7번 화면)까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
 import { chromium } from 'playwright'
 const [w = '390', h = '844', shots = '', q = 'high'] = process.argv.slice(2)
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] })
@@ -221,16 +221,42 @@ for (let i = 0; i < guesses.length; i++) {
   await page.click('#next', T)
 }
 
+// 7번 화면: 틀린 단위 찾기 (사립문으로 장면이 바뀌고 놀부가 찾아와요). 글 카드는 할 때마다 섞이니 글로 찾아 눌러요
+const wrongs = [['황소', '달걀'], ['큰 물독', '국그릇'], ['금반지', '밤 한 톨'], ['숟가락', '꿀단지']]
+for (let i = 0; i < wrongs.length; i++) {
+  const [bad, fine] = wrongs[i]
+  await page.waitForFunction((k) => window.__heungbu.S.screen === 'wrong' && window.__heungbu.S.i === k && !!document.querySelector('button.talk'), i, T)
+  await settle(i === 0 ? 4500 : 1200)
+  check((await who()) === '놀부', `7번 화면에서 놀부의 말이 나오지 않았어요 (찾기 ${i + 1})`)
+  check(await page.evaluate(() => window.__heungbu.chars.nolbu.group.visible), `놀부가 무대에 없어요 (찾기 ${i + 1})`)
+  check((await page.locator('button.talk').count()) === 3 && await inPanel('.talk, .ask'), `글 카드가 문제 칸 밖이에요 (찾기 ${i + 1})`)
+  check(await page.evaluate(() => [...document.querySelectorAll('button.talk')].every((el) => el.getBoundingClientRect().height >= 56)), `글 카드가 작아요 (찾기 ${i + 1})`)
+  if (i === 0) await shot('7-read')
+  // 맞는 말을 일부러 눌러 봐요: 「맞는 말」 표시가 붙고 도움말이 나와요
+  await page.locator('button.talk', { hasText: fine }).click(T)
+  check((await page.locator('.hint').count()) === 1 && (await page.locator('button.talk:disabled').count()) === 1 && (await who()) === '도담', `맞는 말을 눌렀을 때 도움말이 없어요 (찾기 ${i + 1})`)
+  check(await inPanel('.talk, .hint, .ask'), `도움말이 나오면 글 카드가 문제 칸 밖이에요 (찾기 ${i + 1})`)
+  if (i === 1) { await settle(600); await shot('7-hint') }
+  await page.locator('button.talk', { hasText: bad }).click(T)
+  await page.waitForSelector('#next', T)
+  check((await page.locator('p.talk.bad').textContent()).includes(bad) && (await who()) === '하늘', `틀린 말 표시가 달라요 (찾기 ${i + 1})`)
+  if (i === 0) { await settle(350); await shot('7-done') }
+  if (i === 3) { await settle(900); await shot('7-last-done') }
+  check(await nextOk() && await inPanel('.talk, .answer'), `틀린 말 풀이나 다음 단추가 화면 밖이에요 (찾기 ${i + 1})`)
+  await page.click('#next', T)
+}
+
 await page.waitForSelector('#again', T)
 await settle(800)
 await shot('9-end')
-check((await page.locator('.kicker').textContent()).includes('6 끓는 동안 어림하기'), '끝 화면 글이 달라요')
+check((await page.locator('.kicker').textContent()).includes('7 틀린 단위 찾기'), '끝 화면 글이 달라요')
 await page.click('#again', T)
 await page.waitForSelector('#start', T)
 await settle(3000) // 첫 화면으로 돌아오면 부엌 지붕과 큰 박이 다시 보여야 해요
 await shot('9-title-again')
 check(await page.evaluate(() => window.__heungbu.cook.level() === 0 && window.__heungbu.cook.potLevel() === 0), '처음으로 돌아가도 물통이나 솥이 비워지지 않았어요')
 check(await page.evaluate(() => !window.__heungbu.guess.shown()), '처음으로 돌아가도 어림 물건이 치워지지 않았어요')
+check(await page.evaluate(() => !window.__heungbu.chars.nolbu.group.visible), '처음으로 돌아가도 놀부가 무대에 남아 있어요')
 console.log(JSON.stringify({ size: `${w}x${h}`, quality: await page.evaluate(() => window.__heungbu.quality()), errors: errs }, null, 1))
 await b.close()
 process.exit(errs.length ? 1 : 0)

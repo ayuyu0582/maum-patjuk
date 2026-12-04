@@ -1,4 +1,4 @@
-// 놀이 흐름과 화면. 지금은 맛보기: 첫 화면 → 1번 쌀 무게 재기 → 2번 쌀 나눠 주기 → 3번 물 붓기(pour.js) → 4번 물 들이 재기(measure.js) → 5번 국 끓이기(cook.js) → 6번 끓는 동안 어림하기(guess.js)
+// 놀이 흐름과 화면. 지금은 맛보기: 첫 화면 → 1번 쌀 무게 재기 → 2번 쌀 나눠 주기 → 3번 물 붓기(pour.js) → 4번 물 들이 재기(measure.js) → 5번 국 끓이기(cook.js) → 6번 끓는 동안 어림하기(guess.js) → 7번 틀린 단위 찾기(wrong.js)
 import '@fontsource/gothic-a1/korean-700.css'
 import '@fontsource/gothic-a1/korean-800.css'
 import '@fontsource/gothic-a1/latin-700.css'
@@ -18,7 +18,8 @@ import { makePour } from './pour.js'
 import { makeMeasure } from './measure.js'
 import { makeCook } from './cook.js'
 import { makeGuess } from './guess.js'
-import { SUBTITLE, WHO, TITLE_LINES, WEIGH, SHARE, COOK, GUESS, DIALS, fmtG } from './data.js'
+import { makeWrong } from './wrong.js'
+import { SUBTITLE, WHO, TITLE_LINES, WEIGH, SHARE, WRONG, DIALS, fmtG } from './data.js'
 
 const $ = (s) => document.querySelector(s)
 // 숫자와 단위 사이에서 줄이 바뀌지 않게 (1 kg 500 g 을 한 덩어리로)
@@ -96,6 +97,7 @@ const VIEWS = {
   measure: { t: [stage.well.view2[0], 0.6, stage.well.view2[1]], r: 6.25, phi: 1.0, th: stage.well.angle + Math.PI - 0.2, fit: 1.0 }, // 물통이 잘 보이게 조금 돌아서 가까이. 가로 화면에서도 앞에 선 인물이 잘리지 않게 fit 을 낮춰요
   cook: { t: [stage.kitchen.view[0], 0.6, stage.kitchen.view[1]], r: 6.25, phi: 1.0, th: Math.PI / 2, fit: 1.0 },
   guess: { t: [stage.guess.view[0], 0.55, stage.guess.view[1]], r: 6.7, phi: 1.05, th: 0.04, fit: 1.0 }, // 멍석 위 감과 박
+  wrong: { t: [stage.gate.view7[0], 0.85, stage.gate.view7[1]], r: 6.6, phi: 0.98, th: stage.gate.angle + Math.PI, fit: 1.5 }, // 사립문으로 찾아온 놀부
 }
 let view = null, fly = null
 function flyTo(name, sec = 1.4) {
@@ -192,7 +194,7 @@ function showTitle() {
   stage.scale.setDial('two')
   setPlace('yard', true); lineUp(null, 0, true)
   clearTimeout(cutTimer); veil.classList.remove('on')
-  pour.reset(); measure.reset(); cook.reset(); guess.reset()
+  pour.reset(); measure.reset(); cook.reset(); guess.reset(); wrong.reset()
   flyTo('title', 1.6)
   lineNo = 0; timer = 0.6
   panel.innerHTML = `
@@ -312,7 +314,24 @@ const guess = makeGuess({
       setup()
     })
   },
-  finish() { showEnd(`6 ${GUESS.name} 끝!`, '다음 화면 「틀린 단위 찾기」는 준비하고 있어요.') },
+  finish() { wrong.start(0, true) },
+})
+
+// ── 7번: 틀린 단위 찾기 (wrong.js) ────────────────────────
+const wrong = makeWrong({
+  S, $, panel, say, nb, chars, head, shuffle,
+  arrive(setup) { // 사립문으로 장면을 바꾸면 놀부가 문밖에서 걸어 들어와요
+    if (place === 'gate' && chars.nolbu.group.visible) return setup()
+    cutTo(() => {
+      guess.reset(); Kt.openRoof(false) // 마당에 차려 둔 어림 물건을 치워요
+      setPlace('gate', true); lineUp(null, 3, true); flyTo('wrong', 0.01)
+      chars.haneul.jumpTo(...G.haneul7, ...G.look); chars.dodam.jumpTo(...G.dodam7, ...G.look)
+      chars.nolbu.group.visible = true
+      chars.nolbu.jumpTo(...G.nolbuFrom, ...G.look); chars.nolbu.walkTo(...G.nolbu, ...G.look)
+      setup()
+    })
+  },
+  finish() { showEnd(`7 ${WRONG.name} 끝!`, '다음 화면 「바로 쓰기」는 준비하고 있어요.') },
 })
 
 function renderWeigh() {
@@ -450,6 +469,7 @@ addEventListener('keydown', (e) => {
   else if (S.screen === 'measure') measure.enter()
   else if (S.screen === 'cook') cook.enter()
   else if (S.screen === 'guess') guess.enter()
+  else if (S.screen === 'wrong') wrong.enter()
   else if (S.screen === 'end') showTitle()
 })
 
@@ -512,6 +532,7 @@ if (params.get('scene') === 'pour') { setPlace('well', true); lineUp(null, 3, tr
 if (params.get('scene') === 'measure') { setPlace('tank', true); lineUp(null, 3, true); pour.setLevels(1, 1); measure.start(+params.get('i') || 0) } // ?scene=measure 는 4번 화면부터
 if (params.get('scene') === 'cook') { lineUp(null, 3, true); pour.setLevels(1, 1); cook.start(+params.get('i') || 0) } // ?scene=cook 은 5번 화면부터
 if (params.get('scene') === 'guess') { lineUp(null, 3, true); pour.setLevels(1, 1); cook.boil(); guess.start(+params.get('i') || 0) } // ?scene=guess 는 6번 화면부터
+if (params.get('scene') === 'wrong') { lineUp(null, 3, true); pour.setLevels(1, 1); wrong.start(+params.get('i') || 0) } // ?scene=wrong 은 7번 화면부터
 tick()
 document.fonts.ready.then(() => { stage.scale.setDial('four'); stage.scale.setDial(S.screen === 'weigh' ? prob().dial : 'two'); paintDial(); $('#boot').remove() })
-window.__heungbu = { S, needle, flyTo, chars, pour, measure, cook, guess, quality: () => (qLow ? 'low' : 'high'), camera, controls }
+window.__heungbu = { S, needle, flyTo, chars, pour, measure, cook, guess, wrong, quality: () => (qLow ? 'low' : 'high'), camera, controls }

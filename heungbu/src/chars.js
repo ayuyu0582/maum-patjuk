@@ -5,7 +5,7 @@ import { part, mat } from './look.js'
 const SKIN = '#f6d3b0'
 const R = 0.33 // 머리 반지름
 
-function faceTexture({ closed = false, brow = false } = {}) {
+function faceTexture({ closed = false, brow = false, beard = false } = {}) {
   const c = document.createElement('canvas')
   c.width = 512; c.height = 256
   const x = c.getContext('2d')
@@ -20,10 +20,16 @@ function faceTexture({ closed = false, brow = false } = {}) {
       x.beginPath(); x.ellipse(cx + s * 30, cy, 8.5, 12, 0, 0, 7); x.fill()
       x.fillStyle = '#fff'; x.beginPath(); x.arc(cx + s * 30 + 3, cy - 5, 3.2, 0, 7); x.fill(); x.fillStyle = '#2b1d14'
     }
-    if (brow) { x.beginPath(); x.moveTo(cx + s * 20, cy - 24); x.lineTo(cx + s * 40, cy - 21); x.stroke() }
+    if (brow === 'proud') { x.lineWidth = 7; x.beginPath(); x.moveTo(cx + s * 17, cy - 19); x.lineTo(cx + s * 42, cy - 31); x.stroke(); x.lineWidth = 5 } // 놀부: 바깥으로 치켜 올라간 굵은 눈썹
+    else if (brow) { x.beginPath(); x.moveTo(cx + s * 20, cy - 24); x.lineTo(cx + s * 40, cy - 21); x.stroke() }
   }
   x.lineWidth = 4.5
-  x.beginPath(); x.arc(cx, cy + 22, 11, 0.12 * Math.PI, 0.88 * Math.PI); x.stroke()
+  x.beginPath(); x.arc(cx, cy + (beard ? 26 : 22), 11, 0.12 * Math.PI, 0.88 * Math.PI); x.stroke()
+  if (beard) { // 놀부: 양쪽으로 뻗은 콧수염과 턱수염
+    x.lineWidth = 7
+    for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 3, cy + 19); x.quadraticCurveTo(cx + s * 22, cy + 14, cx + s * 37, cy + 30); x.stroke() }
+    x.beginPath(); x.moveTo(cx - 8, cy + 44); x.lineTo(cx + 8, cy + 44); x.lineTo(cx, cy + 66); x.closePath(); x.fill(); x.stroke()
+  }
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 4
@@ -97,6 +103,33 @@ function build(kind) {
     const stem = P(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 10), 0x2a211c)
     stem.position.y = R + 0.03
     h.userData.extra = [hair, knot, stem]
+  } else if (kind === 'nolbu') { // 놀부: 자주색 비단 도포에 금빛 띠, 검은 갓
+    const robe = mat(0xb0398c, { emissive: 0x2b0a22 })
+    const body = P(new THREE.CylinderGeometry(0.22, 0.31, 0.42, 16), robe)
+    body.position.y = y0 + 0.21
+    const skirt = P(new THREE.CylinderGeometry(0.31, 0.38, 0.2, 16), robe) // 발목까지 내려오는 도포 자락
+    skirt.position.y = 0.12
+    const sash = P(new THREE.CylinderGeometry(0.262, 0.28, 0.055, 16), mat(0xffd23f, { emissive: 0x3a2c00 }), 0.008)
+    sash.position.y = y0 + 0.24
+    const tassel = P(new THREE.BoxGeometry(0.045, 0.2, 0.025), mat(0xffd23f, { emissive: 0x3a2c00 }), 0.008)
+    tassel.position.set(0.08, y0 + 0.13, 0.3); tassel.rotation.x = -0.2
+    inner.add(body, skirt, sash, tassel)
+    for (const s of [-1, 1]) { // 흰 동정 (옷깃)
+      const col = P(new THREE.BoxGeometry(0.045, 0.17, 0.02), mat(0xffffff, { emissive: 0x2a2a2a }), 0.006)
+      col.position.set(s * 0.045, y0 + 0.345, 0.228); col.rotation.set(-0.2, 0, s * 0.5)
+      inner.add(col)
+    }
+    arms = limbs(inner, { arm: robe, leg: 0xfaf5ea, shoe: 0x2b2622, y0, legR: 0.09 })
+    h = head({ brow: 'proud', beard: true })
+    const hat = new THREE.Group() // 갓: 얼굴을 가리지 않게 챙을 조금 줄이고 뒤로 젖혀요
+    const brim = P(new THREE.CylinderGeometry(R * 1.5, R * 1.5, 0.022, 28), 0x2b2622, 0.012)
+    const crown = P(new THREE.CylinderGeometry(R * 0.5, R * 0.6, 0.27, 20), 0x2b2622, 0.012)
+    crown.position.y = 0.14
+    const band = P(new THREE.CylinderGeometry(R * 0.615, R * 0.625, 0.045, 20), 0xd8452e, 0.006)
+    band.position.y = 0.035
+    hat.add(brim, crown, band)
+    hat.position.y = R * 0.8; hat.rotation.x = -0.1
+    h.userData.extra = [hairCap(0x2a211c, 0.33 * Math.PI), hairCap(0x2a211c, 0.56 * Math.PI, Math.PI * 1.05), hat]
   } else if (NEIGHBOR[kind]) {
     const n = NEIGHBOR[kind]
     const top = n.glow ? mat(n.top, { emissive: n.glow }) : n.top // 밝은 색은 누렇게 죽지 않게 살짝 빛을 더해요
@@ -215,7 +248,7 @@ function build(kind) {
   g.add(blob)
 
   const goal = { on: false, x: 0, z: 0, fx: 0, fz: 0 }
-  let talk = 0, cheer = 0, blinkAt = 1 + Math.random() * 3, phase = Math.random() * 6
+  let talk = 0, cheer = 0, flinch = 0, blinkAt = 1 + Math.random() * 3, phase = Math.random() * 6
   return {
     group: g,
     face(x, z) { g.rotation.y = Math.atan2(x - g.position.x, z - g.position.z) },
@@ -225,8 +258,9 @@ function build(kind) {
     walkTo(x, z, fx, fz) { Object.assign(goal, { on: true, x, z, fx, fz }) },
     talk(sec = 1.8) { talk = sec },
     cheer(sec = 1.4) { cheer = sec },
+    flinch(sec = 1.3) { flinch = sec }, // 깜짝 놀라 뒤로 젖혀요
     update(dt, t) {
-      talk = Math.max(0, talk - dt); cheer = Math.max(0, cheer - dt)
+      talk = Math.max(0, talk - dt); cheer = Math.max(0, cheer - dt); flinch = Math.max(0, flinch - dt)
       let walking = false
       if (goal.on) {
         const dx = goal.x - g.position.x, dz = goal.z - g.position.z, d = Math.hypot(dx, dz), step = 3.2 * dt
@@ -238,7 +272,8 @@ function build(kind) {
       inner.position.y = hop + jump
       inner.scale.y = 1 + Math.sin(t * 2 + phase) * 0.012
       hg.rotation.z = Math.sin(t * 1.3 + phase) * 0.04
-      const up = cheer > 0 ? 2.5 : 0.28 + Math.sin(t * 2 + phase) * 0.04
+      inner.rotation.x += ((flinch > 0 ? -0.24 : 0) - inner.rotation.x) * Math.min(1, dt * 12)
+      const up = cheer > 0 ? 2.5 : flinch > 0 ? 1.35 : 0.28 + Math.sin(t * 2 + phase) * 0.04
       arms[0].rotation.z += (-up - arms[0].rotation.z) * Math.min(1, dt * 10)
       arms[1].rotation.z += (up - arms[1].rotation.z) * Math.min(1, dt * 10)
       blinkAt -= dt
@@ -248,8 +283,10 @@ function build(kind) {
 }
 
 export function makeChars() {
-  const all = { heungbu: build('heungbu'), wife: build('wife'), haneul: build('haneul'), dodam: build('dodam'), granny: build('granny'), uncle: build('uncle'), kid: build('kid') }
+  const all = { heungbu: build('heungbu'), wife: build('wife'), haneul: build('haneul'), dodam: build('dodam'), granny: build('granny'), uncle: build('uncle'), kid: build('kid'), nolbu: build('nolbu') }
   all.heungbu.group.scale.setScalar(1.18)
+  all.nolbu.group.scale.setScalar(1.24)
+  all.nolbu.group.visible = false // 7번 화면에서 사립문으로 찾아와요
   for (const k in NEIGHBOR) all[k].group.scale.setScalar(NEIGHBOR[k].size)
   return all
 }

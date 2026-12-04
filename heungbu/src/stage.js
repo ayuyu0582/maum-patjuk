@@ -440,6 +440,8 @@ export function buildStage(scene) {
     angle: GATE, scale: P2(4.3), sackSpot: P2(3.75, -1.25), look: P2(-3),
     customer: P2(5.45, 0.95), queue: [P2(5.95), P2(6.65, 0.6), P2(7.25, -0.5)], served: [P2(6.1, -2.15), P2(6.2, 2.0), P2(4.95, -2.4)],
     heungbu: P2(5.1, -1.2), haneul: P2(3.45, 1.25), dodam: P2(3.7, 1.9), view: P2(4.75, -0.1),
+    // 7번 화면: 놀부가 사립문 밖에서 걸어 들어와요. 하늘·도담은 놀부를 가리지 않게 옆으로 비켜서요
+    nolbu: P2(4.75, 0.95), nolbuFrom: P2(7.5, 0.3), haneul7: P2(3.65, 2.0), dodam7: P2(4.4, 2.55), view7: P2(4.9, 0.6),
   }
   add(openSack(), ...gate.sackSpot, GATE + Math.PI)
 
