@@ -197,15 +197,40 @@ for (let i = 0; i < cooks.length; i++) {
   await page.click('#next', T)
 }
 
+// 6번 화면: 끓는 동안 어림하기 (부엌에서 두 문제, 마당으로 장면이 바뀌어 두 문제)
+const guesses = [['약 10 mL', '약 1 L', '흥부 아내'], ['약 10 L', '약 1 L', '흥부 아내'], ['약 200 g', '약 20 kg', '흥부'], ['약 5 kg', '약 50 g', '흥부']]
+for (let i = 0; i < guesses.length; i++) {
+  const [right, wrong, asker] = guesses[i]
+  await page.waitForFunction((k) => window.__heungbu.S.screen === 'guess' && window.__heungbu.S.i === k && !!document.querySelector('.opt'), i, T)
+  await settle(i === 0 ? 4200 : i === 2 ? 2500 : 1200)
+  check((await who()) === asker, `6번 화면에서 ${asker}의 물음이 나오지 않았어요 (어림 ${i + 1})`)
+  check(await page.evaluate(() => window.__heungbu.guess.shown()), `어림할 물건이 무대에 없어요 (어림 ${i + 1})`)
+  check((await page.locator('.opt').count()) === 3 && await inPanel('.fig svg, .opt, .ask, .cap'), `그림이나 보기가 문제 칸 밖이에요 (어림 ${i + 1})`)
+  check(await page.evaluate(() => [...document.querySelectorAll('.opt')].every((el) => el.getBoundingClientRect().height >= 56)), `보기 단추가 작아요 (어림 ${i + 1})`)
+  if (i === 0) await shot('6-spoon')
+  if (i === 2) await shot('6-gam')
+  await page.locator('.opt', { hasText: new RegExp(`^${wrong}$`) }).click(T)
+  check((await page.locator('.hint').count()) === 1 && (await page.locator('.opt:disabled').count()) === 1 && (await who()) === '도담', `틀렸을 때 도움말이 없어요 (어림 ${i + 1})`)
+  check(await inPanel('.fig svg, .opt, .hint, .ask, .cap'), `도움말이 나오면 그림이나 글이 문제 칸 밖이에요 (어림 ${i + 1})`)
+  if (i === 1) { await settle(600); await shot('6-jar-hint') }
+  await page.locator('.opt', { hasText: new RegExp(`^${right}$`) }).click(T)
+  await page.waitForSelector('#next', T)
+  check((await page.locator('.answer').textContent()).replace(/\s/g, ' ').includes(right), `정답 글이 달라요 (어림 ${i + 1})`)
+  if (i === 3) { await settle(600); await shot('6-bak-done') }
+  check(await nextOk() && await inPanel('.answer, .fig svg, .cap'), `정답 글이나 다음 단추가 화면 밖이에요 (어림 ${i + 1})`)
+  await page.click('#next', T)
+}
+
 await page.waitForSelector('#again', T)
 await settle(800)
 await shot('9-end')
-check((await page.locator('.kicker').textContent()).includes('5 국 끓이기'), '끝 화면 글이 달라요')
+check((await page.locator('.kicker').textContent()).includes('6 끓는 동안 어림하기'), '끝 화면 글이 달라요')
 await page.click('#again', T)
 await page.waitForSelector('#start', T)
 await settle(3000) // 첫 화면으로 돌아오면 부엌 지붕과 큰 박이 다시 보여야 해요
 await shot('9-title-again')
 check(await page.evaluate(() => window.__heungbu.cook.level() === 0 && window.__heungbu.cook.potLevel() === 0), '처음으로 돌아가도 물통이나 솥이 비워지지 않았어요')
+check(await page.evaluate(() => !window.__heungbu.guess.shown()), '처음으로 돌아가도 어림 물건이 치워지지 않았어요')
 console.log(JSON.stringify({ size: `${w}x${h}`, quality: await page.evaluate(() => window.__heungbu.quality()), errors: errs }, null, 1))
 await b.close()
 process.exit(errs.length ? 1 : 0)

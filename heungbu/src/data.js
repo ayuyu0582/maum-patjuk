@@ -175,6 +175,44 @@ export const COOK = {
   ],
 }
 
+// 6번 화면: 끓는 동안 어림하기 (부엌에서 들이 → 마당에서 무게)
+// at = 자리(kitchen 부엌, yard 마당), thing = 어림할 물건, ref = 견주어 볼 물건
+// opts 는 보기(작은 것부터), answer 는 정답이 보기에서 몇 번째인지 (0 부터 세요)
+export const GUESS = {
+  name: '끓는 동안 어림하기',
+  lines: {
+    again: ['dodam', '괜찮아. 아는 것과 견주어 보자.'],
+    right: ['haneul', '맞아! 어림을 잘했어.'],
+    end: ['haneul', '어림도 척척이야! 국이 다 끓었겠다.'],
+  },
+  problems: [
+    { at: 'kitchen', thing: 'spoon', name: '숟가락', ref: 'tank1', refName: '물통의 큰 눈금 한 칸', refAmount: '1 L',
+      say: ['wife', '국이 끓는 동안 어림해 볼까? 이 숟가락에는 물이 얼마나 담길까?'],
+      ask: '숟가락의 들이는 약 얼마일까요?',
+      opts: ['약 10 mL', '약 1 L', '약 10 L'], answer: 0,
+      hint: '물통의 큰 눈금 한 칸이 1 L 예요.\n숟가락에는 그보다 훨씬 적게 담겨요.',
+      done: '숟가락의 들이는 약 10 mL 예요.' },
+    { at: 'kitchen', thing: 'jar', name: '물독', ref: 'tank5', refName: '눈금 물통', refAmount: '5 L',
+      say: ['wife', '이 물독에는 물이 얼마나 들어갈까?'],
+      ask: '물독의 들이는 약 얼마일까요?',
+      opts: ['약 10 mL', '약 1 L', '약 10 L'], answer: 2,
+      hint: '눈금 물통의 들이가 5 L 예요.\n물독에는 그보다 많이 들어가요.',
+      done: '물독의 들이는 약 10 L 예요.' },
+    { at: 'yard', thing: 'gam', name: '감 한 개', ref: 'doe', refName: '됫박에 담은 쌀', refAmount: '500 g',
+      say: ['heungbu', '감나무에서 감을 땄단다. 감 한 개는 얼마나 무거울까?'],
+      ask: '감 한 개의 무게는 약 얼마일까요?',
+      opts: ['약 200 g', '약 2 kg', '약 20 kg'], answer: 0,
+      hint: '됫박에 담은 쌀이 500 g 이었어요.\n감 한 개는 그보다 가벼워요.',
+      done: '감 한 개의 무게는 약 200 g 이에요.' },
+    { at: 'yard', thing: 'bak', name: '박 한 통', ref: 'sack', refName: '쌀자루', refAmount: '1 kg 200 g',
+      say: ['heungbu', '지붕에서 박도 한 통 땄지. 박은 얼마나 무거울까?'],
+      ask: '박 한 통의 무게는 약 얼마일까요?',
+      opts: ['약 50 g', '약 500 g', '약 5 kg'], answer: 2,
+      hint: '쌀자루 하나가 1 kg 200 g 이었어요.\n박 한 통은 그보다 훨씬 무거워요.',
+      done: '박 한 통의 무게는 약 5 kg 이에요.' },
+  ],
+}
+
 export function fmtL(ml) {
   const l = Math.floor(ml / 1000), r = ml % 1000
   if (!l) return `${r} mL`

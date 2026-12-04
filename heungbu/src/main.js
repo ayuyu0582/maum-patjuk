@@ -1,4 +1,4 @@
-// 놀이 흐름과 화면. 지금은 맛보기: 첫 화면 → 1번 쌀 무게 재기 → 2번 쌀 나눠 주기 → 3번 물 붓기(pour.js) → 4번 물 들이 재기(measure.js) → 5번 국 끓이기(cook.js)
+// 놀이 흐름과 화면. 지금은 맛보기: 첫 화면 → 1번 쌀 무게 재기 → 2번 쌀 나눠 주기 → 3번 물 붓기(pour.js) → 4번 물 들이 재기(measure.js) → 5번 국 끓이기(cook.js) → 6번 끓는 동안 어림하기(guess.js)
 import '@fontsource/gothic-a1/korean-700.css'
 import '@fontsource/gothic-a1/korean-800.css'
 import '@fontsource/gothic-a1/latin-700.css'
@@ -17,7 +17,8 @@ import { drawDial } from './scale.js'
 import { makePour } from './pour.js'
 import { makeMeasure } from './measure.js'
 import { makeCook } from './cook.js'
-import { SUBTITLE, WHO, TITLE_LINES, WEIGH, SHARE, COOK, DIALS, fmtG } from './data.js'
+import { makeGuess } from './guess.js'
+import { SUBTITLE, WHO, TITLE_LINES, WEIGH, SHARE, COOK, GUESS, DIALS, fmtG } from './data.js'
 
 const $ = (s) => document.querySelector(s)
 // 숫자와 단위 사이에서 줄이 바뀌지 않게 (1 kg 500 g 을 한 덩어리로)
@@ -94,6 +95,7 @@ const VIEWS = {
   pour: { t: [stage.well.view[0], 0.6, stage.well.view[1]], r: 6.2, phi: 0.98, th: stage.well.angle + Math.PI, fit: 1.25 },
   measure: { t: [stage.well.view2[0], 0.6, stage.well.view2[1]], r: 6.25, phi: 1.0, th: stage.well.angle + Math.PI - 0.2, fit: 1.0 }, // 물통이 잘 보이게 조금 돌아서 가까이. 가로 화면에서도 앞에 선 인물이 잘리지 않게 fit 을 낮춰요
   cook: { t: [stage.kitchen.view[0], 0.6, stage.kitchen.view[1]], r: 6.25, phi: 1.0, th: Math.PI / 2, fit: 1.0 },
+  guess: { t: [stage.guess.view[0], 0.55, stage.guess.view[1]], r: 6.7, phi: 1.05, th: 0.04, fit: 1.0 }, // 멍석 위 감과 박
 }
 let view = null, fly = null
 function flyTo(name, sec = 1.4) {
@@ -146,7 +148,7 @@ const dotsHtml = (list) => list.map((_, k) => `<i class="${k < S.i || (k === S.i
 const head = (no, name, list) => `<header><span class="chip">${no} ${name}</span><span class="dots" aria-label="${list.length}문제 가운데 ${S.i + 1}번째">${dotsHtml(list)}</span></header>`
 
 // 자리 옮기기: 저울과 인물이 마당 ↔ 사립문 ↔ 우물가로 가요
-const G = stage.gate, W = stage.well, Kt = stage.kitchen, NEIGHBORS = ['granny', 'uncle', 'kid']
+const G = stage.gate, W = stage.well, Kt = stage.kitchen, Gs = stage.guess, NEIGHBORS = ['granny', 'uncle', 'kid']
 const YARD = { heungbu: [-1.0, 1.7], haneul: [1.75, 2.15], dodam: [2.5, 1.45] }
 let place = 'yard'
 function setPlace(name, jump = false) {
@@ -156,12 +158,13 @@ function setPlace(name, jump = false) {
     : name === 'gate' ? { heungbu: G.heungbu, haneul: G.haneul, dodam: G.dodam, wife: stage.wifeHome }
     : name === 'tank' ? { heungbu: [-0.9, -1.9], ...W.tankSpots } // 우물가, 눈금 물통 둘레
     : name === 'kitchen' ? { heungbu: Kt.heungbu, haneul: Kt.haneul, dodam: Kt.dodam, wife: Kt.wife } // 부엌: 흥부는 마루 쪽에서 쉬어요
+    : name === 'guess' ? { heungbu: Gs.heungbu, haneul: Gs.haneul, dodam: Gs.dodam, wife: Kt.wife } // 멍석 앞 (6번 화면): 흥부 아내는 부엌에서 국을 봐요
     : { heungbu: [-0.9, -1.9], haneul: W.haneul, dodam: W.dodam, wife: W.wife } // 우물가: 흥부 아내가 나오고, 흥부는 마루 앞에서 쉬어요
-  const look = name === 'yard' ? [0.6, 9] : name === 'gate' ? G.look : name === 'kitchen' ? Kt.look : W.look
+  const look = name === 'yard' || name === 'guess' ? [0.6, 9] : name === 'gate' ? G.look : name === 'kitchen' ? Kt.look : W.look
   if (name === 'yard') { sg.position.set(0.15, 0, 0.95); sg.rotation.y = 0 }
   else { sg.position.set(G.scale[0], 0, G.scale[1]); sg.rotation.y = G.angle + Math.PI } // 우물가에서는 저울을 사립문 옆에 둬요
   for (const k in spots) {
-    const at = k === 'wife' && (name === 'yard' || name === 'gate') ? [0.5, 6] : look // 부엌 앞에 있을 때는 마당을 봐요
+    const at = k !== 'wife' ? look : name === 'yard' || name === 'gate' ? [0.5, 6] : name === 'guess' ? Kt.look : look // 부엌 앞에 있을 때는 마당을 봐요
     if (jump) chars[k].jumpTo(...spots[k], ...at)
     else chars[k].walkTo(...spots[k], ...at)
   }
@@ -189,7 +192,7 @@ function showTitle() {
   stage.scale.setDial('two')
   setPlace('yard', true); lineUp(null, 0, true)
   clearTimeout(cutTimer); veil.classList.remove('on')
-  pour.reset(); measure.reset(); cook.reset()
+  pour.reset(); measure.reset(); cook.reset(); guess.reset()
   flyTo('title', 1.6)
   lineNo = 0; timer = 0.6
   panel.innerHTML = `
@@ -294,7 +297,22 @@ const cook = makeCook({
     if (place === 'kitchen') return setup(false)
     cutTo(() => { setPlace('kitchen', true); flyTo('cook', 0.01); setup(true) })
   },
-  finish() { showEnd(`5 ${COOK.name} 끝!`, '다음 화면 「끓는 동안 어림하기」는 준비하고 있어요.') },
+  finish() { guess.start(0, true) },
+})
+
+// ── 6번: 끓는 동안 어림하기 (guess.js) ────────────────────
+const guess = makeGuess({
+  S, $, panel, say, nb, chars, stage, head,
+  arrive(at, setup) { // 부엌에서 시작해 마당으로 가요. 먼 자리는 장면을 바꿔요
+    const to = at === 'kitchen' ? 'kitchen' : 'guess', v = at === 'kitchen' ? 'cook' : 'guess'
+    if (place === to) { if (view !== v) flyTo(v, 1.2); return setup() }
+    cutTo(() => {
+      setPlace(to, true); flyTo(v, 0.01)
+      if (at === 'kitchen') cook.boil(); else Kt.openRoof(false) // 마당에서는 걷어 둔 지붕과 큰 박을 되돌려요
+      setup()
+    })
+  },
+  finish() { showEnd(`6 ${GUESS.name} 끝!`, '다음 화면 「틀린 단위 찾기」는 준비하고 있어요.') },
 })
 
 function renderWeigh() {
@@ -431,6 +449,7 @@ addEventListener('keydown', (e) => {
   else if (S.screen === 'pour') pour.enter()
   else if (S.screen === 'measure') measure.enter()
   else if (S.screen === 'cook') cook.enter()
+  else if (S.screen === 'guess') guess.enter()
   else if (S.screen === 'end') showTitle()
 })
 
@@ -472,9 +491,9 @@ function tick() {
   stage.scale.setGrams(needle.v)
   if (needle.v !== before) paintDial()
 
-  pour.update(dt); measure.update(dt); cook.update(dt)
+  pour.update(dt); measure.update(dt); cook.update(dt); guess.update(dt)
   for (const k in chars) chars[k].update(dt, t)
-  if (stage.update(dt, camera, controls.target)) shadowBakes = Math.max(shadowBakes, 1) // 지붕·큰 박을 걷으면 그 그림자도 지워요
+  if (stage.update(dt, camera, controls.target)) shadowBakes = Math.max(shadowBakes, 1) // 지붕·큰 박을 걷거나 어림 물건이 나타나면 그림자를 다시 계산해요
   if (shadowBakes > 0) { renderer.shadowMap.needsUpdate = true; shadowBakes-- }
   if (qLow) renderer.render(scene, camera); else composer.render(dt)
 
@@ -492,6 +511,7 @@ if (params.get('scene') === 'share') startShare(0) // 주소에 ?scene=share 를
 if (params.get('scene') === 'pour') { setPlace('well', true); lineUp(null, 3, true); pour.start(+params.get('i') || 0) } // ?scene=pour 는 3번 화면부터
 if (params.get('scene') === 'measure') { setPlace('tank', true); lineUp(null, 3, true); pour.setLevels(1, 1); measure.start(+params.get('i') || 0) } // ?scene=measure 는 4번 화면부터
 if (params.get('scene') === 'cook') { lineUp(null, 3, true); pour.setLevels(1, 1); cook.start(+params.get('i') || 0) } // ?scene=cook 은 5번 화면부터
+if (params.get('scene') === 'guess') { lineUp(null, 3, true); pour.setLevels(1, 1); cook.boil(); guess.start(+params.get('i') || 0) } // ?scene=guess 는 6번 화면부터
 tick()
 document.fonts.ready.then(() => { stage.scale.setDial('four'); stage.scale.setDial(S.screen === 'weigh' ? prob().dial : 'two'); paintDial(); $('#boot').remove() })
-window.__heungbu = { S, needle, flyTo, chars, pour, measure, cook, quality: () => (qLow ? 'low' : 'high'), camera, controls }
+window.__heungbu = { S, needle, flyTo, chars, pour, measure, cook, guess, quality: () => (qLow ? 'low' : 'high'), camera, controls }

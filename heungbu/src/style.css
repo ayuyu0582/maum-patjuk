@@ -104,6 +104,10 @@ html, body { height: 100%; overflow: hidden; background: var(--paper); color: va
 .calc .fig { align-self: stretch; }
 .calc .cap { white-space: normal; word-break: keep-all; }
 .water.band { fill: #a9d9f6; }
+/* 6번 화면: 어림할 물건과 견줄 것을 나란히. 이름 아래에 양을 크게 */
+.pic.duo .cap { white-space: normal; word-break: keep-all; line-height: 1.25; }
+.pic.duo .cap b { display: block; font-size: 1.15em; }
+.opts.three { grid-template-columns: repeat(3, 1fr); gap: 0.45rem; }
 /* 먼 자리로 장면을 바꿀 때 무대를 잠깐 가려요 */
 #veil { position: absolute; inset: 0; background: var(--paper); opacity: 0; pointer-events: none; transition: opacity 0.28s; }
 #veil.on { opacity: 1; }

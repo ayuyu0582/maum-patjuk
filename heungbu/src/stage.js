@@ -206,6 +206,28 @@ function makeBowl(r, color) {
   return g
 }
 
+// 6번 화면에서 어림하는 물건들: 숟가락, 감, 박
+function makeSpoon() {
+  const g = new THREE.Group()
+  const silver = () => new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8d9296, side: THREE.DoubleSide }) // 물감 결 없이 밝은 은빛
+  const bowl = part(new THREE.SphereGeometry(0.06, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), silver(), { line: 0.012, cast: false })
+  bowl.scale.set(1, 0.5, 1.3)
+  g.add(at(bowl, 0, 0.032, 0), at(box(0.03, 0.014, 0.22, silver(), { line: 0.012, cast: false }), 0, 0.028, 0.18))
+  return g
+}
+function makeGam() {
+  const g = new THREE.Group()
+  const body = sph(0.12, 0xf08a2c, { line: 0.014 }); body.scale.y = 0.85
+  g.add(at(body, 0, 0.1, 0), at(cyl(0.07, 0.085, 0.025, 0x5d9a4a, 6, { line: 0.01, cast: false }), 0, 0.2, 0), at(cyl(0.012, 0.012, 0.05, 0x7a5236, 5, { line: 0 }), 0, 0.235, 0))
+  return g
+}
+function makeBak() {
+  const g = new THREE.Group()
+  const body = sph(0.32, 0xdfe8c0); body.scale.y = 0.9
+  g.add(at(body, 0, 0.29, 0), at(cyl(0.025, 0.035, 0.1, 0x7a9a4a, 6, { line: 0.012 }), 0, 0.6, 0))
+  return g
+}
+
 function tree(cut) {
   const g = new THREE.Group()
   g.add(at(cyl(0.14, 0.22, 1.5, 0x7a5236, 10), 0, 0.75, 0))
@@ -452,8 +474,9 @@ export function buildStage(scene) {
   const K = (x, z) => [cook.position.x + z, cook.position.z - x]
   const kJar = makeVessel('jar') // 부엌 물독
   add(kJar.group, ...K(-0.5, 1.05))
+  kJar.group.scale.setScalar(1.2) // 눈금 물통(5 L)의 두 배쯤 들어가 보이게 (6번 화면에서 약 10 L 로 어림해요)
   kJar.setLevel(1)
-  const kDipHome = new THREE.Vector3(K(-0.5, 1.05)[0], 0.56, K(-0.5, 1.05)[1])
+  const kDipHome = new THREE.Vector3(K(-0.5, 1.05)[0], 0.66, K(-0.5, 1.05)[1])
   const kDipper = makeBowl(0.19, 0xf0dc9a)
   kDipper.position.copy(kDipHome); kDipper.userData.water.visible = false
   const kStream = stream.clone(); kStream.visible = false
@@ -471,6 +494,35 @@ export function buildStage(scene) {
     placeTank: () => putTank(K(0.45, 0.95), -1.65),
     wife: K(-0.5, -1.05), haneul: K(1.5, 1.1), dodam: K(-1.2, 1.5), heungbu: [2.6, -2.4], look: [3, -0.6], view: K(0.1, 0.5), // 흥부 아내는 부뚜막 뒤에서 국을 봐요
     openRoof: (on) => { roofCut.force = gourdCut.force = on }, // 5번 화면에서는 지붕과 앞을 가리는 큰 박을 걷어 솥이 보이게 해요
+  }
+
+  // 어림 자리 (6번 화면): 부뚜막 위 숟가락, 멍석 위 감·됫박·박·쌀자루. 6번 화면에서만 보여요.
+  const spoon = makeSpoon()
+  add(spoon, ...K(0.5, 0.06), 2.5)
+  spoon.position.y = 0.5; spoon.scale.setScalar(1.25)
+  const yardProps = new THREE.Group()
+  const basket = new THREE.Group() // 감을 담은 바구니
+  basket.add(at(cyl(0.36, 0.28, 0.16, 0xb98552, 16), 0, 0.08, 0))
+  for (const [x, y, z] of [[-0.15, 0.1, -0.1], [0.15, 0.1, -0.08], [0, 0.1, 0.14], [0.02, 0.24, -0.02]]) basket.add(at(makeGam(), x, y, z))
+  const gam = makeGam(), guessDoe = makeDoe(), bak = makeBak(), guessSack = makeSack()
+  guessSack.scale.setScalar(0.8); guessSack.rotation.y = -0.3
+  yardProps.add(at(basket, -0.4, 0.05, 0.9), at(gam, -0.6, 0.05, 1.5), at(guessDoe, -0.1, 0.05, 1.55), at(bak, 0.55, 0.05, 1.15), at(guessSack, 1.12, 0.05, 1.42))
+  scene.add(yardProps)
+  spoon.visible = yardProps.visible = false
+  const marker = part(new THREE.ConeGeometry(0.1, 0.2, 14), new THREE.MeshBasicMaterial({ color: 0xffcf33 }), { line: 0.02, cast: false, receive: false }) // 어림할 물건을 가리키는 노란 화살
+  marker.rotation.x = Math.PI; marker.visible = false
+  scene.add(marker)
+  let dirty = false // 물건이 나타나거나 사라지면 그림자를 다시 계산해요
+  const jarAt = K(-0.5, 1.05)
+  const guessSpot = {
+    marker,
+    spots: { // 화살이 뜨는 자리 (물건 바로 위)
+      spoon: new THREE.Vector3(spoon.position.x, 0.62, spoon.position.z), jar: new THREE.Vector3(jarAt[0], 0.86, jarAt[1]),
+      gam: new THREE.Vector3(-0.6, 0.34, 1.5), bak: new THREE.Vector3(0.55, 0.76, 1.15),
+    },
+    heungbu: [0.2, 0.1], haneul: [1.72, 1.85], dodam: [-1.15, 1.95], view: [0.28, 1.25], // 흥부는 물건 뒤, 아이들은 양옆
+    show(where) { spoon.visible = where === 'kitchen'; yardProps.visible = where === 'yard'; dirty = true },
+    shown: () => spoon.visible || yardProps.visible,
   }
 
   // 빛: 해 하나와 하늘빛. 그림자는 처음에 한 번만 계산해요.
@@ -494,7 +546,8 @@ export function buildStage(scene) {
   const v = new THREE.Vector3()
   // 걷어 낸 것이 아예 안 보이게 되거나 다시 나타나면 true 를 돌려줘요 (그림자를 다시 계산하라는 뜻)
   function update(dt, camera, target) {
-    let changed = false
+    let changed = dirty
+    dirty = false
     for (const c of cuts) {
       v.copy(camera.position).sub(target); v.y = 0
       const dist = v.length(); v.normalize()
@@ -509,5 +562,5 @@ export function buildStage(scene) {
     }
     return changed
   }
-  return { scale, update, gate, well: wellSpot, kitchen: kitchenSpot, wifeHome: [-3.3, -1.7], scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
+  return { scale, update, gate, well: wellSpot, kitchen: kitchenSpot, guess: guessSpot, wifeHome: [-3.3, -1.7], scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
 }

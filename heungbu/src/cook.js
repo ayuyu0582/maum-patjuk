@@ -51,6 +51,17 @@ export function makeCook({ S, $, panel, say, nb, chars, stage, head, shuffle, ar
     render()
   }
 
+  // 6번 화면으로 바로 들어올 때: 국이 끓고 있는 부엌을 차려요 (5번 화면을 마친 모습)
+  function boil() {
+    on = true
+    K.placeTank(); tank.group.scale.setScalar(1); tank.show()
+    K.lid.visible = false
+    K.openRoof(true)
+    lv.wait = pot.wait = 0
+    lv.shown = lv.target = result(COOK.problems.at(-1)); tank.setLevel(lv.shown)
+    pot.shown = pot.target = potLevel(COOK.problems.length); K.pot.setLevel(pot.shown)
+  }
+
   // 바가지 길: 그릇 위에서 조금 못 미친 자리에 멈춰 기울여요
   const over = (pos, top, from) => {
     const dx = pos.x - from.x, dz = pos.z - from.z, len = Math.hypot(dx, dz) || 1
@@ -164,5 +175,5 @@ export function makeCook({ S, $, panel, say, nb, chars, stage, head, shuffle, ar
     })
   }
 
-  return { start, pick, next, enter, update, reset, level: () => lv.shown, potLevel: () => pot.shown }
+  return { start, pick, next, enter, update, reset, boil, level: () => lv.shown, potLevel: () => pot.shown }
 }
