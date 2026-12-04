@@ -100,7 +100,7 @@ export const POUR = {
       say: ['dodam', '물동이는 6번, 솥은 8번 부었어.'],
       ask: '어느 그릇에 바가지로 몇 번만큼 물이 더 많이 들어갈까요?',
       opts: ['솥, 2번', '물동이, 2번', '솥, 14번', '물동이, 14번'], answer: 0,
-      hint: '많이 부은 그릇이 들이가 더 많아요. 무엇이 얼만큼 더 많을까요?',
+      hint: '많이 부은 그릇이 들이가 더 많아요. 무엇이 얼마만큼 더 많을까요?',
       done: '솥이 물동이보다 바가지 2번만큼 물이 더 많이 들어가요.' },
     { type: 'pick', show: 'cups', cups: 12,
       say: ['dodam', '나는 작은 종지로 물동이를 채워 봤어. 12번이나 부었어!'],
@@ -111,6 +111,46 @@ export const POUR = {
   ],
 }
 
+// 4번 화면: 물 들이 재기 (우물가)
+// 눈금 물통: max = 가득(mL), minor = 작은 눈금 한 칸, mid = 중간 눈금, major = 숫자가 적힌 큰 눈금
+export const TANK = { max: 5000, minor: 100, mid: 500, major: 1000 }
+// read = 눈금 물통에 물을 붓고 물 높이 읽기 (ml = 물의 양, wrong = 틀린 보기), unit = L 와 mL 바꾸기
+export const MEASURE = {
+  name: '물 들이 재기',
+  pourButton: '물통에 물 붓기',
+  task: '눈금 물통에 물을 부어 보세요.',
+  ask: '물통에 담긴 물은 얼마일까요?',
+  lines: {
+    read: ['haneul', '물 높이가 어느 눈금에 닿았는지 읽어 봐.'],
+    wrong: ['dodam', '큰 눈금부터 읽고, 작은 눈금을 세어 보자.'],
+    again: ['dodam', '괜찮아. 도움말을 보고 다시 생각해 보자.'],
+    right: ['wife', '그렇구나! 눈금을 잘 읽었네.'],
+    end: ['haneul', '이제 부엌에서 국을 끓이자!'],
+  },
+  problems: [
+    { type: 'read', ml: 2000, wrong: [1900, 2100, 200],
+      say: ['wife', '눈금 물통에 쌀 씻을 물을 받아 주겠니?'],
+      hint: '물 높이가 큰 눈금에 딱 닿았어요. 큰 눈금의 수를 읽어요.' },
+    { type: 'read', ml: 1400, wrong: [1300, 1040, 4100],
+      say: ['wife', '이번에는 나물 데칠 물을 받아 주렴.'],
+      hint: '큰 눈금 1 L 위로 작은 눈금이 몇 칸인지 세어요. 한 칸은 100 mL 예요.' },
+    { type: 'read', ml: 4300, wrong: [4200, 4030, 3400],
+      say: ['wife', '국 끓일 물은 넉넉하게 받아 주렴.'],
+      hint: '큰 눈금 4 L 위로 작은 눈금이 몇 칸인지 세어요. 한 칸은 100 mL 예요.' },
+    { type: 'unit', ml: 4300, opts: ['4300 mL', '430 mL', '4030 mL', '43 mL'], answer: 0,
+      say: ['dodam', '4 L 300 mL 를 mL 로만 말하면 얼마일까?'],
+      ask: '4 L 300 mL 는 몇 mL 일까요?',
+      hint: '1 L 는 1000 mL 예요. 4 L 는 4000 mL 이고, 여기에 300 mL 를 더해요.',
+      done: '4 L 300 mL = 4300 mL' },
+  ],
+}
+
+// 1400 → "1 L 400 mL", 200 → "200 mL", 2000 → "2 L"
+export function fmtL(ml) {
+  const l = Math.floor(ml / 1000), r = ml % 1000
+  if (!l) return `${r} mL`
+  return r ? `${l} L ${r} mL` : `${l} L`
+}
 // 1600 → "1 kg 600 g", 600 → "600 g", 2000 → "2 kg"
 export function fmtG(g) {
   const kg = Math.floor(g / 1000), r = g % 1000

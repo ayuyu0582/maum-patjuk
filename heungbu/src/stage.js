@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { part, mat, outline, washTexture } from './look.js'
 import { makeScale } from './scale.js'
+import { TANK } from './data.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const box = (w, h, d, c, o) => part(new THREE.BoxGeometry(w, h, d), c, o)
@@ -132,6 +133,64 @@ function makeVessel(kind) {
     water.scale.setScalar(radiusAt(y) - 0.012)
   }
   return { group: g, setLevel, top: v.pts.at(-1)[1] }
+}
+// 눈금 물통: 5 L 까지, 작은 눈금 한 칸 100 mL. 하늘·도담이 가져온 물통이라 4번 화면에서 나타나요.
+function makeTank() {
+  const R = 0.262, H = 0.75, Y0 = 0.045, Y1 = 0.675 // Y0 = 0 mL 눈금 높이, Y1 = 5 L 눈금 높이
+  const g = new THREE.Group()
+  // 속이 비치는 통처럼 보이게, 물감 결 없이 맑고 밝은 색으로 칠해요
+  g.add(at(part(new THREE.CylinderGeometry(R, R, H, 28), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x7f98a3 }), { line: 0.014, cast: false }), 0, H / 2, 0))
+  const lid = new THREE.Mesh(new THREE.CircleGeometry(R - 0.012, 28), new THREE.MeshBasicMaterial({ color: 0xf4fbff }))
+  lid.rotation.x = -Math.PI / 2
+  g.add(at(lid, 0, H + 0.002, 0))
+  const rim = part(new THREE.TorusGeometry(R + 0.008, 0.016, 8, 28), 0x9db9c6, { line: 0.01, cast: false })
+  rim.rotation.x = Math.PI / 2
+  g.add(at(rim, 0, H, 0))
+  // 물: 통보다 아주 조금 굵은 파란 기둥이 물 높이만큼 자라요
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.004, R + 0.004, 1, 28, 1, true), new THREE.MeshBasicMaterial({ color: WATER }))
+  water.visible = false
+  g.add(water)
+  // 눈금: 글꼴이 준비된 뒤에 그려야 해서 처음 보일 때 그려요
+  const marks = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.008, R + 0.008, H, 28, 1, true), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0 }))
+  marks.position.y = H / 2
+  g.add(marks)
+  function drawMarks() {
+    const CW = 1024, CH = 512, c = document.createElement('canvas'); c.width = CW; c.height = CH
+    const x = c.getContext('2d')
+    x.strokeStyle = x.fillStyle = '#3a2a1c'; x.lineCap = 'round'; x.textBaseline = 'middle'
+    x.font = '800 72px "Gothic A1", "Malgun Gothic", sans-serif'
+    for (let k = 0; k < 3; k++) { // 어느 쪽에서 봐도 보이게 세 군데에 그려요
+      const x0 = CW * (k / 3 + 1 / 6) - 110
+      for (let ml = 0; ml <= TANK.max; ml += TANK.minor) {
+        const y = CH * (1 - (Y0 + (Y1 - Y0) * ml / TANK.max) / H)
+        const big = ml % TANK.major === 0, mid = ml % TANK.mid === 0
+        x.lineWidth = big ? 7 : mid ? 4.5 : 2.5
+        x.beginPath(); x.moveTo(x0, y); x.lineTo(x0 + (big ? 92 : mid ? 64 : 42), y); x.stroke()
+        if (big && ml) x.fillText(`${ml / 1000} L`, x0 + 106, y + 2)
+      }
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+    marks.material.map = t; marks.material.opacity = 1; marks.material.needsUpdate = true
+  }
+  // 그림자는 처음에 한 번만 계산하니, 나중에 나타나는 물통은 발밑에 둥근 그림자를 따로 깔아요
+  const sc = document.createElement('canvas'); sc.width = sc.height = 64
+  const sx = sc.getContext('2d'), gr = sx.createRadialGradient(32, 32, 6, 32, 32, 30)
+  gr.addColorStop(0, 'rgba(60,40,30,0.5)'); gr.addColorStop(1, 'rgba(60,40,30,0)')
+  sx.fillStyle = gr; sx.fillRect(0, 0, 64, 64)
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }))
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.012
+  g.add(blob)
+  let drawn = false
+  return {
+    group: g, top: H,
+    show() { if (!drawn) { drawMarks(); drawn = true } g.visible = true },
+    setLevel(ml) { // 물 높이 (mL)
+      const h = (Y1 - Y0) * Math.max(0, ml) / TANK.max
+      water.visible = h > 0.002
+      water.scale.y = Math.max(h, 0.001)
+      water.position.y = Y0 + h / 2
+    },
+  }
 }
 // 바가지(박을 반으로 가른 물 바가지)와 종지(작은 사기 그릇)
 function makeBowl(r, color) {
@@ -372,8 +431,12 @@ export function buildStage(scene) {
   const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.04, 0.3, 8), new THREE.MeshBasicMaterial({ color: WATER })) // 붓는 물줄기
   stream.visible = false
   scene.add(dipper, cup, stream)
+  const tank = makeTank() // 눈금 물통: 물동이 앞, 아이들 곁 (마당 쌀자루에 가리지 않는 자리)
+  add(tank.group, ...W2(2.3, 1.0), WA - 0.3) // 눈금 글자가 카메라 쪽을 보게 조금 돌려요
+  tank.group.visible = false
   const wellSpot = {
-    angle: WA, vessels, dipper, dipHome, cup, stream,
+    angle: WA, vessels, dipper, dipHome, cup, stream, tank, view2: W2(2.85, 0.55),
+    tankSpots: { haneul: W2(3.05, 1.25), dodam: W2(2.1, 1.7), wife: W2(4.05, -0.85) }, // 4번 화면: 물통 둘레로 모여요
     wife: W2(4.35, -1.35), haneul: W2(2.85, 1.3), dodam: W2(2.25, 1.85), look: W2(-3, 0.3), view: W2(3.15, 0.3),
   }
 

@@ -94,6 +94,12 @@ html, body { height: 100%; overflow: hidden; background: var(--paper); color: va
 .tally.sm i.cup { width: 0.9rem; height: 0.68rem; }
 .tally.six { display: grid; grid-template-columns: repeat(6, auto); }
 .answer.line { font-size: 1.15rem; word-break: keep-all; }
+/* 4번 화면: 눈금 물통과 크게 본 눈금 */
+.water.slow { transition-duration: 1.1s; }
+.fig.slim { flex: 0.62 1 0; }
+.tk text { font-size: 9px; font-weight: 800; fill: var(--ink); }
+.tk text.big { font-size: 16px; }
+.tk text.n { font-size: 12px; }
 @media (orientation: landscape) and (min-height: 500px) { .pic:not(.two) { flex-direction: column; } .pic:not(.two) .side { flex: 0 0 auto; }
   .pic:not(.two) .tally:not(.sm) i { width: 2.2rem; height: 1.64rem; } .pic:not(.two) .tally.num:not(.sm) i::after { font-size: 0.9rem; inset: 0.32rem 0 0; } }
 @media (orientation: landscape) and (min-height: 500px) { .calc { flex-direction: column; } .calc .dialwrap { width: 100%; height: auto; } }

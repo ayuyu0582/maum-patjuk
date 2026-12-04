@@ -27,7 +27,7 @@ const tally = (kind, n, cls = '') => `<div class="tally ${cls}" role="img" aria-
 export function makePour({ S, $, panel, say, nb, chars, stage, head, shuffle, arrive, finish }) {
   const W = stage.well, dip = W.dipper
   const shown = { jar: 0, pot: 0 }, want = { jar: 0, pot: 0 } // 무대 그릇의 물 높이 (0~1)
-  const anim = { t: 1, vessel: 'jar', step: 0 }
+  const anim = { t: 1, c: new THREE.Vector3(), top: 0, vessel: null, step: 0 } // c = 붓는 곳, top = 그 그릇의 높이
   const over = new THREE.Vector3()
   let timer = 0
   const prob = () => POUR.problems[S.i]
@@ -68,7 +68,8 @@ export function makePour({ S, $, panel, say, nb, chars, stage, head, shuffle, ar
     if (S.screen !== 'pour' || S.phase !== 'pour' || S.count >= p.total) return
     S.count++
     want[p.vessel] = S.count / p.total
-    Object.assign(anim, { t: 0, vessel: p.vessel, step: 1 / p.total })
+    Object.assign(anim, { t: 0, vessel: p.vessel, step: 1 / p.total, top: W.vessels[p.vessel].top })
+    anim.c.copy(W.vessels[p.vessel].group.position)
     const water = $(`#water-${p.vessel}`), row = panel.querySelector('.tally')
     if (water) water.style.transform = `scaleY(${S.count / p.total})`
     if (row) { row.insertAdjacentHTML('beforeend', '<i class="dip new"></i>'); row.setAttribute('aria-label', tallyLabel('dip', S.count)) }
@@ -140,18 +141,18 @@ export function makePour({ S, $, panel, say, nb, chars, stage, head, shuffle, ar
   function update(dt) {
     if (anim.t < 1) {
       anim.t = Math.min(1, anim.t + dt / 1.15)
-      const t = anim.t, v = W.vessels[anim.vessel], c = v.group.position
+      const t = anim.t, c = anim.c
       const go = t < 0.4 ? t / 0.4 : t < 0.7 ? 1 : (1 - t) / 0.3 // 0~0.4 그릇 위로, 0.4~0.7 붓기, 0.7~1 우물로
       const e = go * go * (3 - 2 * go)
       const dx = c.x - W.dipHome.x, dz = c.z - W.dipHome.z, len = Math.hypot(dx, dz)
-      over.set(c.x - (dx / len) * 0.22, v.top + 0.3, c.z - (dz / len) * 0.22)
+      over.set(c.x - (dx / len) * 0.22, anim.top + 0.3, c.z - (dz / len) * 0.22)
       dip.position.lerpVectors(W.dipHome, over, e)
       dip.position.y += Math.sin(Math.PI * e) * 0.25
       const tilt = t > 0.4 && t < 0.7 ? Math.sin(((t - 0.4) / 0.3) * Math.PI) : 0
       dip.rotation.set(0, Math.atan2(-dz, dx), -tilt * 1.15)
       dip.userData.water.visible = t < 0.55
       W.stream.visible = t > 0.45 && t < 0.68
-      W.stream.position.set(c.x - (dx / len) * 0.04, v.top + 0.1, c.z - (dz / len) * 0.04)
+      W.stream.position.set(c.x - (dx / len) * 0.04, anim.top + 0.1, c.z - (dz / len) * 0.04)
       if (t >= 1) { dip.position.copy(W.dipHome); dip.rotation.set(0, 0, 0) }
     }
     for (const k of ['jar', 'pot']) {
@@ -163,5 +164,11 @@ export function makePour({ S, $, panel, say, nb, chars, stage, head, shuffle, ar
     }
   }
 
-  return { start, pour, pick, next, enter, update, reset, level: shown }
+  // 다른 화면에서 바가지를 빌려 써요: (x, z) 에 있는 높이 top 인 그릇에 한 번 붓는 움직임
+  function dipTo(pos, top) {
+    Object.assign(anim, { t: 0, vessel: null, step: 0, top })
+    anim.c.copy(pos)
+  }
+
+  return { start, pour, pick, next, enter, update, reset, dipTo, setLevels, level: shown }
 }

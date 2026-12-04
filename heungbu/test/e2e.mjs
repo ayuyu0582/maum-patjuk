@@ -1,5 +1,5 @@
 // 자동 점검: node heungbu/test/e2e.mjs [가로] [세로] [사진 폴더] [화질 high|low|auto]
-// 첫 화면부터 맛보기 끝(3번 화면)까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
+// 첫 화면부터 맛보기 끝(4번 화면)까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
 import { chromium } from 'playwright'
 const [w = '390', h = '844', shots = '', q = 'high'] = process.argv.slice(2)
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] })
@@ -131,10 +131,53 @@ for (const [sel, right, wrong, name] of picks) {
   if (right === '바가지') { await settle(700); await shot('3-cups-done') }
   await page.click('#next', T)
 }
+
+// 4번 화면: 물 들이 재기
+const reads = [[2000, '2 L', '200 mL'], [1400, '1 L 400 mL', '1 L 40 mL'], [4300, '4 L 300 mL', '4 L 30 mL']]
+for (let i = 0; i < reads.length; i++) {
+  const [ml, right, wrong] = reads[i]
+  await page.waitForSelector('#pourin', T)
+  await settle(i ? 1500 : 5000)
+  if (i === 0) { await shot('4-tank-start'); check((await who()) === '흥부 아내', '4번 화면에서 흥부 아내의 부탁이 나오지 않았어요') }
+  check(await page.evaluate(() => { const r = document.querySelector('#pourin').getBoundingClientRect(); return r.height >= 56 && r.bottom <= innerHeight }), '물통에 붓기 단추가 작거나 화면 밖이에요')
+  await page.click('#pourin', T)
+  if (i === 1) { await page.waitForTimeout(650); await shot('4-pouring') }
+  await page.waitForSelector('.opt', T) // 물이 차오르면 얼마인지 물어요
+  await page.waitForFunction((v) => window.__heungbu.measure.level() === v, ml, T).catch(() => errs.push(`CHECK 무대 물통의 물이 ${ml} mL 가 아니에요`))
+  check((await who()) === '하늘', `눈금을 읽으라는 하늘의 말이 없어요 (${right})`)
+  check(await inPanel('.fig svg, .opt, .ask, .cap'), `물통 그림이나 보기가 문제 칸 밖이에요 (${right})`)
+  if (i === 1) { await settle(900); await shot('4-read') }
+  await page.locator('.opt', { hasText: new RegExp(`^${wrong}$`) }).click(T)
+  check((await page.locator('.hint').count()) === 1 && (await page.locator('.opt:disabled').count()) === 1 && (await who()) === '도담', `틀렸을 때 눈금 도움말이 없어요 (${right})`)
+  check((await page.locator('.tk text.n').count()) === (ml % 1000) / 100, `작은 눈금 칸 번호 수가 달라요 (${right})`)
+  check(await inPanel('.fig svg, .opt, .hint, .ask, .cap'), `도움말이 나오면 그림이나 글이 문제 칸 밖이에요 (${right})`)
+  if (i === 1) { await settle(700); await shot('4-hint') }
+  await page.locator('.opt', { hasText: new RegExp(`^${right}$`) }).click(T)
+  await page.waitForSelector('#next', T)
+  check((await page.locator('.answer').textContent()) === right, `정답 표시가 달라요 (${right})`)
+  check(await nextOk() && await inPanel('.answer, .fig svg'), `정답 글이나 다음 단추가 화면 밖이에요 (${right})`)
+  if (i === 2) { await settle(700); await shot('4-read-done') }
+  await page.click('#next', T)
+}
+// L 와 mL 를 mL 로만 바꾸기
+await page.waitForFunction(() => window.__heungbu.S.i === 3 && !!document.querySelector('.opt'), null, T)
+await settle(1500)
+check((await who()) === '도담', '단위를 바꾸는 문제에서 도담의 말이 없어요')
+await page.locator('.opt', { hasText: /^430 mL$/ }).click(T)
+check((await page.locator('.hint').count()) === 1 && (await page.locator('.opt:disabled').count()) === 1, '틀렸을 때 도움말이 없어요 (mL 로 바꾸기)')
+check(await inPanel('.fig svg, .opt, .hint, .ask, .cap'), '그림이나 글이 문제 칸 밖이에요 (mL 로 바꾸기)')
+await settle(700); await shot('4-unit-hint')
+await page.locator('.opt', { hasText: /^4300 mL$/ }).click(T)
+await page.waitForSelector('#next', T)
+check((await page.locator('.answer').textContent()).replace(/\s/g, ' ') === '4 L 300 mL = 4300 mL', '정답 표시가 달라요 (mL 로 바꾸기)')
+check(await nextOk() && await inPanel('.answer, .fig svg'), '정답 글이나 다음 단추가 화면 밖이에요 (mL 로 바꾸기)')
+await settle(700); await shot('4-unit-done')
+await page.click('#next', T)
+
 await page.waitForSelector('#again', T)
 await settle(800)
 await shot('9-end')
-check((await page.locator('.kicker').textContent()).includes('3 물 붓기'), '끝 화면 글이 달라요')
+check((await page.locator('.kicker').textContent()).includes('4 물 들이 재기'), '끝 화면 글이 달라요')
 await page.click('#again', T)
 await page.waitForSelector('#start', T)
 console.log(JSON.stringify({ size: `${w}x${h}`, quality: await page.evaluate(() => window.__heungbu.quality()), errors: errs }, null, 1))
