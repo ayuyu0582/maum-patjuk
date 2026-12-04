@@ -226,3 +226,10 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 0.5em 0.7em; bor
   .sheet-card h2 { font-size: 1.45rem; }
   .sheet-card .story { font-size: 0.98rem; }
 }
+
+/* QR 코드 */
+.tiles { grid-template-columns: repeat(7, 1fr); width: min(100%, 39rem); }
+.qr-box { display: grid; justify-items: center; gap: 0.5rem; width: 100%; }
+.qr { width: min(100%, 60vh, 26rem); height: auto; background: #fff; border-radius: 0.8rem; border: 2px solid var(--line); }
+.qr-url { font-weight: 800; font-size: 1.05rem; word-break: break-all; }
+@media (max-width: 560px) { .tiles { grid-template-columns: repeat(4, 1fr); width: min(100%, 22rem); } }

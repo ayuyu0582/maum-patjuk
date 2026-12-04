@@ -3,6 +3,7 @@ import '@fontsource/gothic-a1/korean-700.css'
 import '@fontsource/gothic-a1/korean-900.css'
 import '@fontsource/gothic-a1/latin-500.css'
 import '@fontsource/gothic-a1/latin-800.css'
+import QRCode from 'qrcode'
 import './style.css'
 import { createWorld } from './scene.js'
 import { createVillage } from './village.js'
@@ -41,6 +42,7 @@ const ICONS = {
   ai: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z',
   book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7M8 11h7',
   teacher: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',
   soundOn: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
   soundOff: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
 }
@@ -167,6 +169,7 @@ async function title() {
       goal,
       h('nav', { class: 'tiles', 'aria-label': '더 보기' },
         tile('마을 구경', 'village', openVillage),
+        tile('QR 코드', 'qr', showQr),
         tile('놀이 방법', 'how', () => sheet('어떻게 놀아요?', howTo())),
         tile('AI 안내', 'ai', () => sheet('AI는 이렇게 써요', h('ul', { class: 'plain' }, AI_NOTES.map((c) => h('li', {}, c))))),
         tile('사용한 자료', 'book', () => sheet('사용한 자료', h('ul', { class: 'plain' }, CREDITS.map((c) => h('li', {}, c))))),
@@ -182,6 +185,14 @@ function classLine(c, p) {
   if (!c) return ''
   const next = (Math.floor(c.total / 100) + 1) * 100
   return `${p.grade}학년 ${p.class}반이 함께 모은 별 ★ ${c.total} · 다음 목표 ★ ${next}까지 ${next - c.total}개`
+}
+// 이 화면 주소를 QR 코드로 크게 띄워요 (전자칠판에 띄우고 폰으로 찍어요)
+async function showQr() {
+  const url = location.origin + location.pathname
+  const img = h('img', { class: 'qr', alt: `이 놀이 주소의 QR 코드: ${url}`, width: 320, height: 320 })
+  sheet('QR 코드로 들어오기', h('div', { class: 'qr-box' },
+    img, h('p', { class: 'story' }, '카메라로 찍으면 바로 열려요.'), h('p', { class: 'qr-url' }, url.replace(/^https?:\/\//, ''))))
+  try { img.src = await QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 3, width: 800 }) } catch { img.replaceWith(h('p', { class: 'hint warn' }, 'QR 코드를 만들지 못했어요. 아래 주소를 적어 주세요.')) }
 }
 function howTo() {
   return h('div', {},
