@@ -45,6 +45,7 @@ html, body { height: 100%; overflow: hidden; background: var(--paper); color: va
 .titlebox h2 { font-weight: 800; font-size: 1.8rem; }
 .kicker { font-size: 1rem; color: var(--blue); font-weight: 800; }
 .credit, .note { font-size: 0.9rem; opacity: 0.75; }
+#resume { font-size: 1.05rem; background: #dff0c8; }
 
 .quiz { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .quiz header { display: flex; justify-content: space-between; align-items: center; }
@@ -118,6 +119,15 @@ html, body { height: 100%; overflow: hidden; background: var(--paper); color: va
 p.talk.bad { min-height: var(--btn); border: 0.18rem solid var(--red); border-radius: 0.9rem; background: #ffe9e2; font-weight: 800; }
 .talk .q.bad { color: var(--red); text-decoration: underline wavy; text-underline-offset: 0.18em; }
 .talk.bad .mark { background: var(--red); }
+/* 8번 화면: 놀부의 말을 적은 종이. 틀린 단위는 빨간 줄로 지우고, 알맞은 단위를 파랗게 써요 */
+.paper { align-self: center; max-width: 100%; padding: 0.7rem 0.9rem; background: #fffdf6; border: 0.14rem solid var(--ink); border-radius: 0.25rem; box-shadow: 0.28rem 0.28rem 0 rgba(58, 42, 28, 0.2);
+  text-align: center; font-weight: 800; font-size: 1.25rem; line-height: 1.7; word-break: keep-all; }
+.paper .keep { white-space: nowrap; }
+.paper s { color: var(--red); text-decoration-thickness: 0.14em; }
+.paper .blank { display: inline-block; min-width: 2.3em; line-height: 1.35; border: 0.12rem dashed var(--blue); border-radius: 0.35em; color: var(--blue); }
+.paper .new { display: inline-block; min-width: 2.3em; line-height: 1.35; border-bottom: 0.16rem solid var(--blue); color: var(--blue); font-size: 1.12em; }
+.opts.four { grid-template-columns: repeat(4, 1fr); gap: 0.45rem; }
+.unit { font-size: 1.45rem; }
 /* 먼 자리로 장면을 바꿀 때 무대를 잠깐 가려요 */
 #veil { position: absolute; inset: 0; background: var(--paper); opacity: 0; pointer-events: none; transition: opacity 0.28s; }
 #veil.on { opacity: 1; }

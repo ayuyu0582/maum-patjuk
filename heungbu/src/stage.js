@@ -36,11 +36,24 @@ function house(cut) {
   // 마루와 작은 상
   g.add(at(box(3.3, 0.14, 1.05, 0xa9744a), 0, 0.42, 1.6))
   for (const x of [-1.5, 1.5]) for (const z of [1.2, 2.0]) g.add(at(box(0.12, 0.36, 0.12, WOOD, { line: 0.012 }), x, 0.18, z))
-  g.add(at(box(0.6, 0.05, 0.42, 0x6e4630), 0.2, 0.68, 1.6))
-  for (const x of [-0.05, 0.45]) for (const z of [1.45, 1.75]) g.add(at(box(0.04, 0.18, 0.04, 0x6e4630, { line: 0 }), x, 0.58, z))
-  g.add(at(box(0.3, 0.012, 0.22, 0xffffff, { line: 0.008 }), 0.15, 0.712, 1.6))
-  const brush = cyl(0.012, 0.012, 0.24, 0x3a2a1c, 6, { line: 0 }); brush.rotation.z = 1.4
-  g.add(at(brush, 0.4, 0.725, 1.6))
+  // 작은 상은 마루 앞쪽에 두어, 뒤에 앉은 사람이 글을 쓸 수 있게 해요 (8번 화면)
+  g.add(at(box(0.72, 0.05, 0.44, 0x6e4630), 0, 0.68, 1.84))
+  for (const x of [-0.3, 0.3]) for (const z of [1.68, 2.0]) g.add(at(box(0.04, 0.18, 0.04, 0x6e4630, { line: 0 }), x, 0.58, z))
+  // 종이: 고쳐 쓴 줄 수만큼 먹글씨가 늘어나요
+  const pc = document.createElement('canvas'); pc.width = 128; pc.height = 88
+  const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace
+  const paper = part(new THREE.BoxGeometry(0.44, 0.012, 0.3), new THREE.MeshLambertMaterial({ map: ptex, emissive: 0x333333 }), { line: 0.008, cast: false })
+  g.add(at(paper, -0.06, 0.712, 1.84))
+  g.userData.write = (n) => {
+    const x = pc.getContext('2d')
+    x.fillStyle = '#fffdf6'; x.fillRect(0, 0, 128, 88)
+    x.fillStyle = '#2a211c'
+    for (let k = 0; k < n; k++) for (let i = 0; i < 6 - (k % 2); i++) x.fillRect(14 + i * 17, 12 + k * 18, 11, 9) // 한 줄에 글자 대여섯 자
+    ptex.needsUpdate = true
+  }
+  g.userData.write(0)
+  const brush = cyl(0.014, 0.014, 0.26, 0x3a2a1c, 6, { line: 0 }); brush.rotation.z = 1.4
+  g.add(at(brush, 0.27, 0.725, 1.84))
   // 제비 둥지
   const nest = sph(0.14, 0x8a6a4a, { line: 0.012 }); nest.scale.y = 0.7
   g.add(at(nest, 1.0, 1.52, 1.1))
@@ -404,7 +417,7 @@ export function buildStage(scene) {
   }
 
   const add = (o, x, z, ry = 0) => { o.position.set(x, 0, z); o.rotation.y = ry; scene.add(o); return o }
-  add(house(cut), 0, -4.35)
+  const home = add(house(cut), 0, -4.35)
   const cook = add(kitchen(cut), -4.6, -0.4, Math.PI / 2)
   add(tree(cut), 4.9, -2.9)
   add(jars(), 3.35, -4.3, -0.35)
@@ -544,7 +557,13 @@ export function buildStage(scene) {
     return { group, pos: of.position, mats: [...mats], hulls, k: 1, force: false }
   })
   cuts.forEach((c, i) => { c.manual = !!cut[i].manual })
-  const roofCut = cuts[cut.findIndex((c) => c.of === cook)], gourdCut = cuts[cut.findIndex((c) => c.of === gourd)]
+  const roofCut = cuts[cut.findIndex((c) => c.of === cook)], gourdCut = cuts[cut.findIndex((c) => c.of === gourd)], homeCut = cuts[cut.findIndex((c) => c.of === home)]
+  // 마루 자리 (8번 화면): 놀부와 흥부가 마루에 앉고, 하늘·도담은 마루 앞 마당에 서요
+  const maru = {
+    y: 0.49, nolbu: [0, -4.35 + 1.36], heungbu: [-1.08, -4.35 + 1.45], haneul: [1.3, -1.45], dodam: [2.0, -1.8], look: [0, 7], view: [0.4, -2.55],
+    write: home.userData.write,
+    open: (on, roof = false) => { gourdCut.force = on; homeCut.force = on && roof }, // 앞을 가리는 큰 박을 걷어요 (roof: 지붕도)
+  }
   const v = new THREE.Vector3()
   // 걷어 낸 것이 아예 안 보이게 되거나 다시 나타나면 true 를 돌려줘요 (그림자를 다시 계산하라는 뜻)
   function update(dt, camera, target) {
@@ -564,5 +583,5 @@ export function buildStage(scene) {
     }
     return changed
   }
-  return { scale, update, gate, well: wellSpot, kitchen: kitchenSpot, guess: guessSpot, wifeHome: [-3.3, -1.7], scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
+  return { scale, update, gate, well: wellSpot, kitchen: kitchenSpot, guess: guessSpot, maru, wifeHome: [-3.3, -1.7], scalePos: scale.group.position, sackHome: new THREE.Vector3(1.05, 0, 1.25) }
 }

@@ -70,6 +70,7 @@ function limbs(g, { arm, hand = SKIN, leg, shoe, legLen = 0.16, legR = 0.075, y0
     sh.scale.set(1, 0.62, 1.4)
     sh.position.set(s * 0.1, 0.05, 0.035)
     g.add(l, sh)
+    g.userData.legs = [...(g.userData.legs || []), l, sh]
   }
   return arms
 }
@@ -120,6 +121,7 @@ function build(kind) {
       inner.add(col)
     }
     arms = limbs(inner, { arm: robe, leg: 0xfaf5ea, shoe: 0x2b2622, y0, legR: 0.09 })
+    inner.userData.legs.push(skirt) // 앉으면 도포 자락도 접혀요
     h = head({ brow: 'proud', beard: true })
     const hat = new THREE.Group() // 갓: 얼굴을 가리지 않게 챙을 조금 줄이고 뒤로 젖혀요
     const brim = P(new THREE.CylinderGeometry(R * 1.5, R * 1.5, 0.022, 28), 0x2b2622, 0.012)
@@ -248,17 +250,18 @@ function build(kind) {
   g.add(blob)
 
   const goal = { on: false, x: 0, z: 0, fx: 0, fz: 0 }
-  let talk = 0, cheer = 0, flinch = 0, blinkAt = 1 + Math.random() * 3, phase = Math.random() * 6
+  let talk = 0, cheer = 0, flinch = 0, sitting = false, blinkAt = 1 + Math.random() * 3, phase = Math.random() * 6
   return {
     group: g,
     face(x, z) { g.rotation.y = Math.atan2(x - g.position.x, z - g.position.z) },
-    // 걷지 않고 바로 (x, z) 에 서서 (fx, fz) 쪽을 봐요
-    jumpTo(x, z, fx, fz) { goal.on = false; g.position.set(x, 0, z); g.rotation.y = Math.atan2(fx - x, fz - z) },
+    // 걷지 않고 바로 (x, z) 에 서서 (fx, fz) 쪽을 봐요. y 는 서 있는 바닥 높이 (마루 위는 0 보다 높아요)
+    jumpTo(x, z, fx, fz, y = 0) { goal.on = false; g.position.set(x, y, z); g.rotation.y = Math.atan2(fx - x, fz - z) },
     // (x, z) 로 걸어가서 (fx, fz) 쪽을 봐요
     walkTo(x, z, fx, fz) { Object.assign(goal, { on: true, x, z, fx, fz }) },
     talk(sec = 1.8) { talk = sec },
     cheer(sec = 1.4) { cheer = sec },
     flinch(sec = 1.3) { flinch = sec }, // 깜짝 놀라 뒤로 젖혀요
+    sit(on) { sitting = on; for (const m of inner.userData.legs) m.visible = !on }, // 바닥에 앉아요: 다리를 접어 넣고 몸을 낮춰요
     update(dt, t) {
       talk = Math.max(0, talk - dt); cheer = Math.max(0, cheer - dt); flinch = Math.max(0, flinch - dt)
       let walking = false
@@ -269,7 +272,7 @@ function build(kind) {
       }
       const hop = walking ? Math.abs(Math.sin(t * 12)) * 0.07 : talk > 0 ? Math.abs(Math.sin(t * 9)) * 0.05 : 0
       const jump = cheer > 0 ? Math.abs(Math.sin(t * 8)) * 0.16 : 0
-      inner.position.y = hop + jump
+      inner.position.y = hop + jump - (sitting ? y0 - 0.02 : 0)
       inner.scale.y = 1 + Math.sin(t * 2 + phase) * 0.012
       hg.rotation.z = Math.sin(t * 1.3 + phase) * 0.04
       inner.rotation.x += ((flinch > 0 ? -0.24 : 0) - inner.rotation.x) * Math.min(1, dt * 12)

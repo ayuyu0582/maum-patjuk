@@ -1,5 +1,5 @@
 // 자동 점검: node heungbu/test/e2e.mjs [가로] [세로] [사진 폴더] [화질 high|low|auto]
-// 첫 화면부터 맛보기 끝(7번 화면)까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
+// 첫 화면부터 8번 화면과 끝 화면까지 넘겨 보고, 콘솔 오류가 없는지 봐요. (먼저 npm run build && npm run preview)
 import { chromium } from 'playwright'
 const [w = '390', h = '844', shots = '', q = 'high'] = process.argv.slice(2)
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] })
@@ -246,10 +246,39 @@ for (let i = 0; i < wrongs.length; i++) {
   await page.click('#next', T)
 }
 
+// 8번 화면: 바로 쓰기 (마루로 장면이 바뀌어요). [알맞은 단위, 일부러 눌러 볼 다른 단위, 놀부가 쓴 틀린 단위]
+const fixes = [['kg', 'mL', 'g'], ['L', 'g', 'mL'], ['g', 'L', 'kg'], ['mL', 'kg', 'L']]
+for (let i = 0; i < fixes.length; i++) {
+  const [good, other, bad] = fixes[i]
+  await page.waitForFunction((k) => window.__heungbu.S.screen === 'fix' && window.__heungbu.S.i === k && !!document.querySelector('.unit'), i, T)
+  await settle(i === 0 ? 4500 : 1200)
+  check((await who()) === (i ? '놀부' : '흥부'), `8번 화면에서 문제를 여는 말이 나오지 않았어요 (고치기 ${i + 1})`)
+  check(await page.evaluate(() => { const c = window.__heungbu.chars; return c.nolbu.group.visible && c.nolbu.group.position.y > 0.4 && c.heungbu.group.position.y > 0.4 }), `놀부와 흥부가 마루에 없어요 (고치기 ${i + 1})`)
+  check((await page.locator('.unit').count()) === 4 && (await page.locator(`.unit[data-u="${bad}"]:disabled`).count()) === 1 && (await page.locator('.unit:disabled').count()) === 1, `단위 단추가 달라요 (고치기 ${i + 1})`)
+  check((await page.locator('.paper s').textContent()) === bad && await inPanel('.paper, .unit, .ask'), `종이나 단추가 문제 칸 밖이에요 (고치기 ${i + 1})`)
+  check(await page.evaluate(() => [...document.querySelectorAll('.unit')].every((el) => el.getBoundingClientRect().height >= 56 && el.getBoundingClientRect().width >= 56)), `단위 단추가 작아요 (고치기 ${i + 1})`)
+  if (i === 0) await shot('8-read')
+  await page.click(`.unit[data-u="${other}"]`, T)
+  check((await page.locator('.hint').count()) === 1 && (await page.locator('.unit:disabled').count()) === 2 && (await who()) === '도담', `다른 단위를 눌렀을 때 도움말이 없어요 (고치기 ${i + 1})`)
+  check(await inPanel('.paper, .unit, .hint, .ask'), `도움말이 나오면 종이나 단추가 문제 칸 밖이에요 (고치기 ${i + 1})`)
+  if (i === 2) { await settle(600); await shot('8-hint') }
+  await page.click(`.unit[data-u="${good}"]`, T)
+  await page.waitForSelector('#next', T)
+  check((await page.locator('.paper .new').textContent()) === good && (await who()) === '놀부', `고쳐 쓴 단위가 달라요 (고치기 ${i + 1})`)
+  if (i === 1) { await settle(500); await shot('8-done') }
+  if (i === 3) { await settle(500); await shot('8-last-done') }
+  check(await nextOk() && await inPanel('.paper, .answer'), `고친 종이나 다음 단추가 화면 밖이에요 (고치기 ${i + 1})`)
+  await page.click('#next', T)
+}
+
+// 끝 화면: 모두 마당에 모여 인사해요
 await page.waitForSelector('#again', T)
-await settle(800)
+await settle(5200)
 await shot('9-end')
-check((await page.locator('.kicker').textContent()).includes('7 틀린 단위 찾기'), '끝 화면 글이 달라요')
+check((await page.locator('.kicker').textContent()).includes('무게와 들이 복습 끝'), '끝 화면 글이 달라요')
+check(['흥부', '놀부', '하늘', '도담'].includes(await who()), '끝 화면에 인사말이 없어요')
+check(await page.evaluate(() => { const c = window.__heungbu.chars; return Object.values(c).every((p) => p.group.visible && p.group.position.y === 0) }), '끝 화면에 모두 모이지 않았어요')
+check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth), '끝 화면이 넘쳐요')
 await page.click('#again', T)
 await page.waitForSelector('#start', T)
 await settle(3000) // 첫 화면으로 돌아오면 부엌 지붕과 큰 박이 다시 보여야 해요
@@ -257,6 +286,25 @@ await shot('9-title-again')
 check(await page.evaluate(() => window.__heungbu.cook.level() === 0 && window.__heungbu.cook.potLevel() === 0), '처음으로 돌아가도 물통이나 솥이 비워지지 않았어요')
 check(await page.evaluate(() => !window.__heungbu.guess.shown()), '처음으로 돌아가도 어림 물건이 치워지지 않았어요')
 check(await page.evaluate(() => !window.__heungbu.chars.nolbu.group.visible), '처음으로 돌아가도 놀부가 무대에 남아 있어요')
+check(await page.evaluate(() => { const c = window.__heungbu.chars; return c.heungbu.group.position.y === 0 && c.haneul.group.position.y === 0 }), '처음으로 돌아가도 흥부가 마루에 남아 있어요')
+check((await page.locator('#resume').count()) === 0, '끝까지 했는데도 이어서 하기가 보여요')
+
+// 이어서 하기: 하다가 창을 닫아도, 다시 열면 그 화면부터 할 수 있어요
+await page.click('#start', T)
+await page.waitForSelector('#put', T)
+check((await page.locator('#resume').count()) === 0 && await page.evaluate(() => localStorage.getItem('heungbu-at') === 'weigh'), '1번 화면에서 어디까지 했는지 적히지 않았어요')
+await page.evaluate(() => localStorage.setItem('heungbu-at', 'cook'))
+await page.reload(T)
+await page.waitForSelector('#boot', { state: 'detached', ...T })
+await page.waitForSelector('#resume', T)
+await settle(2500)
+await shot('9-resume')
+check((await page.locator('#resume').textContent()).includes('5 국 끓이기'), '이어서 하기 단추 글이 달라요')
+check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth && ['#start', '#resume'].every((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.height >= 56 && r.bottom <= innerHeight && r.right <= innerWidth })), '이어서 하기가 있는 첫 화면이 넘쳐요')
+await page.click('#resume', T)
+await page.waitForFunction(() => window.__heungbu.S.screen === 'cook' && window.__heungbu.S.i === 0 && !!document.querySelector('.opt'), null, T).catch(() => errs.push('CHECK 이어서 하기를 눌러도 5번 화면이 나오지 않아요'))
+await settle(2500)
+check((await who()) === '흥부 아내', '이어서 한 5번 화면에 흥부 아내의 부탁이 없어요')
 console.log(JSON.stringify({ size: `${w}x${h}`, quality: await page.evaluate(() => window.__heungbu.quality()), errors: errs }, null, 1))
 await b.close()
 process.exit(errs.length ? 1 : 0)
