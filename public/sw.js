@@ -23,11 +23,13 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return
   if (req.mode === 'navigate') {
     // 화면은 새것 먼저, 안 되면 담아 둔 것
+    // 같은 주소 아래 다른 놀이(예: hongseong/)가 팥죽 첫 화면 자리를 덮어쓰지 않게 화면마다 따로 담아요.
+    const page = url.pathname === SHELL || url.pathname === SHELL + 'index.html' ? SHELL : url.pathname
     e.respondWith(
       fetch(req).then((res) => {
-        if (res.ok) caches.open(CACHE).then((c) => c.put(SHELL, res.clone()))
+        if (res.ok) caches.open(CACHE).then((c) => c.put(page, res.clone()))
         return res.clone()
-      }).catch(() => caches.match(SHELL, { ignoreVary: true })),
+      }).catch(() => caches.match(page, { ignoreVary: true })),
     )
     return
   }
