@@ -22,12 +22,14 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url)
   if (req.method !== 'GET' || url.origin !== location.origin) return
   if (req.mode === 'navigate') {
-    // 화면은 새것 먼저, 안 되면 담아 둔 것
+    // 화면은 새것 먼저, 안 되면 담아 둔 것.
+    // 화면마다 제 주소로 따로 담아요 (팥죽은 맨 위, 다른 게임은 heungbu/ 처럼 제 폴더). 서로 덮어쓰지 않게요.
+    const page = url.pathname.replace(/index\.html$/, '')
     e.respondWith(
       fetch(req).then((res) => {
-        if (res.ok) caches.open(CACHE).then((c) => c.put(SHELL, res.clone()))
+        if (res.ok) caches.open(CACHE).then((c) => c.put(page, res.clone()))
         return res.clone()
-      }).catch(() => caches.match(SHELL, { ignoreVary: true })),
+      }).catch(() => caches.match(page, { ignoreVary: true })),
     )
     return
   }
