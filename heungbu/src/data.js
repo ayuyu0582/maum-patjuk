@@ -145,7 +145,6 @@ export const MEASURE = {
   ],
 }
 
-// 1400 → "1 L 400 mL", 200 → "200 mL", 2000 → "2 L"
 // 5번 화면: 국 끓이기 (부엌)
 // 눈금 물통의 물을 더 받거나(+) 솥에 덜어 부어요(-). a = 처음 물통의 물, b = 더 받거나 덜어 내는 물 (mL)
 export const COOK = {
@@ -287,6 +286,7 @@ export const FINALE = {
   ],
 }
 
+// 1400 → "1 L 400 mL", 200 → "200 mL", 2000 → "2 L"
 export function fmtL(ml) {
   const l = Math.floor(ml / 1000), r = ml % 1000
   if (!l) return `${r} mL`
